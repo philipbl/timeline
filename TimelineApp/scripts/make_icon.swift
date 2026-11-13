@@ -1,7 +1,9 @@
 // Generates the app icon: a dark squircle with a timeline — colored
 // event bars above and below, connected by leader lines to dots on the
 // timeline.
-// Usage: swift make_icon.swift /path/to/icon_1024.png
+// Usage: swift make_icon.swift [--full-bleed] /path/to/icon_1024.png
+// --full-bleed: the iOS icon — the same artwork scaled to fill an opaque
+// square with no alpha channel; iOS rounds the corners itself.
 
 import AppKit
 import CoreGraphics
@@ -17,12 +19,16 @@ func srgb(_ hex: UInt32, alpha: CGFloat = 1) -> CGColor {
         alpha: alpha)
 }
 
+let arguments = CommandLine.arguments.dropFirst()
+let fullBleed = arguments.contains("--full-bleed")
+
 let size: CGFloat = 1024
 guard let ctx = CGContext(
     data: nil, width: Int(size), height: Int(size),
     bitsPerComponent: 8, bytesPerRow: 0,
     space: srgbSpace,
-    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    bitmapInfo: (fullBleed
+        ? CGImageAlphaInfo.noneSkipLast : CGImageAlphaInfo.premultipliedLast).rawValue)
 else {
     FileHandle.standardError.write(Data("Could not create context\n".utf8))
     exit(1)
@@ -32,8 +38,18 @@ else {
 let inset: CGFloat = 100
 let squircleRect = CGRect(
     x: inset, y: inset, width: size - 2 * inset, height: size - 2 * inset)
-let squircle = CGPath(
-    roundedRect: squircleRect, cornerWidth: 185, cornerHeight: 185, transform: nil)
+let squircle = fullBleed
+    ? CGPath(rect: squircleRect, transform: nil)
+    : CGPath(
+        roundedRect: squircleRect, cornerWidth: 185, cornerHeight: 185, transform: nil)
+
+if fullBleed {
+    // Scale the squircle's square up to the whole canvas
+    let scale = size / squircleRect.width
+    ctx.translateBy(x: size / 2, y: size / 2)
+    ctx.scaleBy(x: scale, y: scale)
+    ctx.translateBy(x: -size / 2, y: -size / 2)
+}
 
 ctx.saveGState()
 ctx.addPath(squircle)
@@ -137,7 +153,6 @@ guard let image = ctx.makeImage() else { exit(1) }
 let rep = NSBitmapImageRep(cgImage: image)
 guard let data = rep.representation(using: .png, properties: [:]) else { exit(1) }
 
-let output = CommandLine.arguments.count > 1
-    ? CommandLine.arguments[1] : "icon_1024.png"
+let output = arguments.first { !$0.hasPrefix("--") } ?? "icon_1024.png"
 try! data.write(to: URL(fileURLWithPath: output))
 print("Wrote \(output)")

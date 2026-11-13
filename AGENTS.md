@@ -32,7 +32,7 @@ mention it are historical.
   press-and-hold then drag to move an event or resize a bar end (one undo
   step; a plain drag scrolls). Not built yet: export/share/print, find, image
   import (Gemma left out: the pinned llama.cpp build has no Simulator slice
-  and the model is 5 GB), text/.ics drops, deep links, an app icon, Quick Look
+  and the model is 5 GB), text/.ics drops, deep links, Quick Look
   thumbnails on iOS, auto-scroll while dragging near an edge, finger-sized
   hit slop (bar ends use the Mac's 8pt handles, scaled by zoom). Rough edge: custom-holiday rows in the settings popover
   render centered with blue dates on iOS (DisclosureGroup label styling).
@@ -49,7 +49,7 @@ make app        # assemble + sign build/Timeline.app (also runs lsregister)
 make run-app    # build + launch
 make test       # in-binary self-test suite (TimelineApp --self-test, debug only)
 make docs       # regenerate docs/*.png golden images (CI compares against these)
-make icon       # regenerate AppIcon.icns / DocIcon.icns (make doc-icon) from scripts/
+make icon       # regenerate AppIcon.icns (+ the iPad's full-bleed AppIcon.png) / DocIcon.icns (make doc-icon) from scripts/
 # iPad app for the Simulator (also builds TimelineCore/TimelineUI for iOS; CI runs this)
 xcodebuild -project TimelineiOS/Timeline.xcodeproj -scheme Timeline \
   -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
@@ -157,6 +157,9 @@ the YAML/MCP round-trip tests in `SelfTests`.
 
 ## Canvas interactions
 
+- Zoom 100% fits a **full row** to the window (`TimelineRenderer.fullRowWidth`),
+  not the canvas's actual width, so every timeline shows at the same scale;
+  one shorter than a row sits centered instead of stretching. Same on iPad.
 - Click an event → editor popover on the canvas. Drag an event to move it;
   drag a bar end to resize (one undo step per drag).
 - Click empty space in a row's band (label area above the axis through the
