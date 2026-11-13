@@ -5,8 +5,9 @@ timelines (dots for single days, bars for ranges) to a live canvas, PDF, PNG,
 print, and Quick Look. Also ships an MCP server and Claude plugin. GPLv3,
 public at github.com/philipbl/timeline.
 
-Toolchain: Swift Package Manager only (no Xcode project) — Command Line Tools,
-Swift 6.x, macOS 26 SDK; deployment target macOS 14. Package is in
+Toolchain: Swift Package Manager only (no Xcode project) — Command Line Tools
+are enough for the Mac app (Xcode is installed now, for iOS), Swift 6.x, macOS
+26 SDK; deployment targets macOS 14 / iOS 17. Package is in
 `TimelineApp/` (dependencies: Yams, and llama.cpp as a prebuilt
 `binaryTarget` xcframework pinned to a release — no Xcode/Metal compile).
 The old Python/ReportLab CLI (`timeline.py`) is gone; renderer comments that
@@ -20,6 +21,11 @@ mention it are historical.
   click-an-empty-day-to-add and tentative events and drew the canvas
   directly instead of as a bitmap (~430–770 MB → ~96 MB). `main` is the
   release branch.
+- iPad app in progress (iPhone later). Done: shared code split into the
+  `TimelineCore` library, which builds for iOS. Not started: the iPad app
+  target (plan: a small Xcode project linking the `TimelineCore` product;
+  Gemma left out at first — the pinned llama.cpp build has no Simulator
+  slice).
 - Deferred ideas (discussed, not built): drag across empty days to create a
   range event; a hover cue showing which day a click would add.
 - Known gaps: no VoiceOver (the canvas is one flat bitmap — biggest gap); no
@@ -34,6 +40,8 @@ make run-app    # build + launch
 make test       # in-binary self-test suite (TimelineApp --self-test, debug only)
 make docs       # regenerate docs/*.png golden images (CI compares against these)
 make icon       # regenerate AppIcon.icns / DocIcon.icns (make doc-icon) from scripts/
+# TimelineCore must keep building for iOS (run in TimelineApp/):
+xcodebuild -scheme TimelineCore -destination 'generic/platform=iOS Simulator' build
 ```
 
 There is no XCTest/swift-testing (no Xcode). Tests live in `SelfTests.swift` and
@@ -59,6 +67,14 @@ Timeline closes every open document window, so ask first.
 
 ## Architecture
 
+`Sources/TimelineCore` (library: `TimelineRenderer`, `Models`, `ConfigYAML`,
+`USHolidays`, `EventParser`) imports no AppKit or SwiftUI and is shared by the
+Mac app, both Quick Look extensions and the coming iPad app. Everything else
+is in `Sources/TimelineApp`. Core declarations the app uses are marked
+`package` (visible inside this Swift package only). Structs the app creates
+need an explicit `package init`, because synthesized memberwise inits are
+internal.
+
 | File | Role |
 |---|---|
 | `TimelineRenderer.swift` | Core Graphics / Core Text renderer, PDF-style bottom-left coordinates. Layout, drawing, hit testing (`eventHit`, `day(at:)`, `dayColumn(at:)`). Shared by preview, export, print, Quick Look, MCP. Single source of truth. Two layouts: `.paged` (letter landscape PDF/print) and `.continuous` (canvas/PNG). |
@@ -83,8 +99,9 @@ Timeline closes every open document window, so ask first.
 | `Main.swift` | Entry point: CLI modes, else the SwiftUI app. |
 
 Quick Look targets (`Sources/TimelineQuickLook`, `Sources/TimelineThumbnail`)
-build from **symlinks** to `Models`, `ConfigYAML`, `TimelineRenderer`,
-`USHolidays`. Plugin: `.claude-plugin/` (plugin + marketplace), `.mcp.json` →
+depend on `TimelineCore`; check them headlessly with
+`qlmanage -x -t -s 512 -o <dir> example.timeline` (without `-x` it hangs).
+Plugin: `.claude-plugin/` (plugin + marketplace), `.mcp.json` →
 `bin/timeline-mcp.sh`, `skills/timeline/SKILL.md`.
 
 ## `.timeline` format
@@ -101,7 +118,7 @@ tentative → hollow ring / dashed bar over a faint tint, italic label dimmed by
 Unnamed events aren't drawn and take no palette slot (palette colors are
 assigned chronologically).
 
-**Adding an event field** touches: `Models`, `ConfigYAML` (parse + serialize),
+**Adding an event field** touches: `Models` (property + `TimelineEvent`'s `package init`), `ConfigYAML` (parse + serialize),
 `EventEditor`, `MCPServer` (`add_events` + `update_event` schemas and
 handlers), `DeepLink`, renderer, `README.md`, `skills/timeline/SKILL.md`, and
 the YAML/MCP round-trip tests in `SelfTests`.
