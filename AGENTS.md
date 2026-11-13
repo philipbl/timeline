@@ -1,15 +1,17 @@
 # Timeline — project guide
 
-Native SwiftUI macOS app for `.timeline` documents (plain YAML). Renders visual
-timelines (dots for single days, bars for ranges) to a live canvas, PDF, PNG,
-print, and Quick Look. Also ships an MCP server and Claude plugin. GPLv3,
+Native SwiftUI macOS app (and an iPad app in progress) for `.timeline`
+documents (plain YAML). Renders visual timelines (dots for single days, bars
+for ranges) to a live canvas, PDF, PNG, print, and Quick Look. Also ships an MCP server and Claude plugin. GPLv3,
 public at github.com/philipbl/timeline.
 
-Toolchain: Swift Package Manager only (no Xcode project) — Command Line Tools
-are enough for the Mac app (Xcode is installed now, for iOS), Swift 6.x, macOS
-26 SDK; deployment targets macOS 14 / iOS 17. Package is in
-`TimelineApp/` (dependencies: Yams, and llama.cpp as a prebuilt
-`binaryTarget` xcframework pinned to a release — no Xcode/Metal compile).
+Toolchain: the Mac app is Swift Package Manager only — Command Line Tools are
+enough — Swift 6.x, macOS 26 SDK; deployment targets macOS 14 / iOS 17.
+Package is in `TimelineApp/` (dependencies: Yams, and llama.cpp as a prebuilt
+`binaryTarget` xcframework pinned to a release — no Xcode/Metal compile). The
+iPad app is the one Xcode project, `TimelineiOS/Timeline.xcodeproj` (needs
+Xcode), a thin app target over the package's `TimelineCore` and `TimelineUI`
+products.
 The old Python/ReportLab CLI (`timeline.py`) is gone; renderer comments that
 mention it are historical.
 
@@ -21,11 +23,16 @@ mention it are historical.
   click-an-empty-day-to-add and tentative events and drew the canvas
   directly instead of as a bitmap (~430–770 MB → ~96 MB). `main` is the
   release branch.
-- iPad app in progress (iPhone later). Done: shared code split into the
-  `TimelineCore` library, which builds for iOS. Not started: the iPad app
-  target (plan: a small Xcode project linking the `TimelineCore` product;
-  Gemma left out at first — the pinned llama.cpp build has no Simulator
-  slice).
+- iPad app in progress on `feature/shared-core` (iPhone later; unreleased,
+  version 0.1, bundle ID `com.philipbl.timeline.ios`). Works: document
+  browser (Files / On My iPad › Timeline), the canvas (tiled vector drawing,
+  pinch zoom 25–300%, light/dark), tap an event to edit in a popover, tap an
+  empty day to add, + with quick add, timeline settings, undo/redo buttons.
+  Not built yet: drag to move/resize events, export/share/print, find, image
+  import (Gemma left out: the pinned llama.cpp build has no Simulator slice
+  and the model is 5 GB), text/.ics drops, deep links, an app icon, Quick Look
+  thumbnails on iOS. Rough edge: custom-holiday rows in the settings popover
+  render centered with blue dates on iOS (DisclosureGroup label styling).
 - Deferred ideas (discussed, not built): drag across empty days to create a
   range event; a hover cue showing which day a click would add.
 - Known gaps: no VoiceOver (the canvas is one flat bitmap — biggest gap); no
@@ -40,9 +47,15 @@ make run-app    # build + launch
 make test       # in-binary self-test suite (TimelineApp --self-test, debug only)
 make docs       # regenerate docs/*.png golden images (CI compares against these)
 make icon       # regenerate AppIcon.icns / DocIcon.icns (make doc-icon) from scripts/
-# TimelineCore must keep building for iOS (run in TimelineApp/):
-xcodebuild -scheme TimelineCore -destination 'generic/platform=iOS Simulator' build
+# iPad app for the Simulator (also builds TimelineCore/TimelineUI for iOS; CI runs this)
+xcodebuild -project TimelineiOS/Timeline.xcodeproj -scheme Timeline \
+  -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
 ```
+
+On a device: open `TimelineiOS/Timeline.xcodeproj`, pick a team under
+Signing & Capabilities, run. Files in the app's sources folder
+(`TimelineiOS/Timeline/`) join the target automatically (synchronized folder),
+so adding one doesn't touch the project file.
 
 There is no XCTest/swift-testing (no Xcode). Tests live in `SelfTests.swift` and
 run via `--self-test`; add one `test("…")` per behavior. Other CLI modes of the
@@ -65,15 +78,31 @@ synthetic mouse/keyboard events (it misfires on the maintainer's live
 session) — have the maintainer try the interaction. Quitting/relaunching
 Timeline closes every open document window, so ask first.
 
+The iPad app is different: the Simulator is isolated, so drive it yourself
+(build with `-destination 'platform=iOS Simulator,id=<udid>'`, install and
+launch, tap, screenshot). Injected taps on switches need a ~0.15 s press; a
+bare tap can miss. Drop a test document into the app's folder with
+`cp x.timeline "$(xcrun simctl get_app_container <udid> com.philipbl.timeline.ios data)/Documents/"`.
+
 ## Architecture
 
-`Sources/TimelineCore` (library: `TimelineRenderer`, `Models`, `ConfigYAML`,
-`USHolidays`, `EventParser`) imports no AppKit or SwiftUI and is shared by the
-Mac app, both Quick Look extensions and the coming iPad app. Everything else
-is in `Sources/TimelineApp`. Core declarations the app uses are marked
-`package` (visible inside this Swift package only). Structs the app creates
-need an explicit `package init`, because synthesized memberwise inits are
-internal.
+Three layers:
+
+- `Sources/TimelineCore` (library: `TimelineRenderer`, `Models`, `ConfigYAML`,
+  `USHolidays`, `EventParser`): no AppKit or SwiftUI; used by the Mac app,
+  both Quick Look extensions and the iPad app.
+- `Sources/TimelineUI` (library: `TimelineDocument`, `EventEditor`,
+  `EditorControls`, `TimelineSettings`, `EventIntelligence`): SwiftUI shared
+  by the Mac and iPad apps. Platform differences are `#if os(macOS)` inside
+  these files (iOS: native switches, regular-size controls, 360pt popovers).
+- `Sources/TimelineApp` (the Mac app) and `TimelineiOS/Timeline` (the iPad
+  app: `TimelineiOSApp`, `DocumentView` — toolbar and editor state mirroring
+  `ContentView`'s — and `TimelineCanvas` — SwiftUI scroll view, taps and pinch
+  over a `CATiledLayer` view that draws the renderer).
+
+Anything used across modules is `public` (the iPad project is outside the
+package, so `package` access can't reach it). Structs the apps create need an
+explicit `public init`, because synthesized memberwise inits are internal.
 
 | File | Role |
 |---|---|
@@ -118,7 +147,7 @@ tentative → hollow ring / dashed bar over a faint tint, italic label dimmed by
 Unnamed events aren't drawn and take no palette slot (palette colors are
 assigned chronologically).
 
-**Adding an event field** touches: `Models` (property + `TimelineEvent`'s `package init`), `ConfigYAML` (parse + serialize),
+**Adding an event field** touches: `Models` (property + `TimelineEvent`'s `public init`), `ConfigYAML` (parse + serialize),
 `EventEditor`, `MCPServer` (`add_events` + `update_event` schemas and
 handlers), `DeepLink`, renderer, `README.md`, `skills/timeline/SKILL.md`, and
 the YAML/MCP round-trip tests in `SelfTests`.
