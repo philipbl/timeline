@@ -57,11 +57,14 @@ struct PreviewView: View {
         let dark = colorScheme == .dark
         let theme: TimelineRenderer.Theme = dark ? .dark : .light
         let canvasHex = dark ? "#1B1B20" : "#FAFAFC"
-        let canvas = TimelineRenderer(config: config, layout: .continuous).canvasSize
+        let renderer = TimelineRenderer(config: config, layout: .continuous)
+        let canvas = renderer.canvasSize
 
         GeometryReader { geo in
+            // 100% fits a full row to the window; shorter timelines share
+            // that scale (and sit centered) rather than filling the width
             let fitWidth = max(geo.size.width - 48, 200)
-            let displayWidth = fitWidth * zoom
+            let displayWidth = canvas.width * fitWidth * zoom / renderer.fullRowWidth
 
             ScrollViewReader { proxy in
             ScrollView([.vertical, .horizontal]) {

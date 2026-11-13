@@ -32,7 +32,10 @@ struct TimelineCanvas<Editor: View>: View {
         let canvas = renderer.canvasSize
 
         GeometryReader { geo in
-            let displayWidth = max(geo.size.width - 48, 200) * zoom
+            // 100% fits a full row to the width; shorter timelines share
+            // that scale (and sit centered) rather than filling it
+            let displayWidth =
+                canvas.width * max(geo.size.width - 48, 200) * zoom / renderer.fullRowWidth
             let scale = displayWidth / canvas.width
 
             ScrollView([.horizontal, .vertical]) {

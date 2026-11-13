@@ -241,6 +241,14 @@ public struct TimelineRenderer {
     public let canvasSize: CGSize
     public var pageCount: Int { (rows.map(\.pageIndex).max() ?? 0) + 1 }
 
+    /// The continuous canvas width when a row is full. Canvases zoom
+    /// against this rather than `canvasSize.width`, so a timeline shorter
+    /// than one row shows at the same scale as a full one instead of being
+    /// stretched to fill the window.
+    public var fullRowWidth: CGFloat {
+        max(leftMargin + CGFloat(maxDaysPerRow - 1) * dayWidth + rightMargin, 200)
+    }
+
     /// Default palette assignment, exposed so the editor can show each
     /// event's effective color.
     public static func resolvedColorHex(for config: TimelineConfig) -> [UUID: String] {

@@ -479,6 +479,23 @@ enum SelfTests {
             expect(renderer.dayColumn(at: CGPoint(x: x2, y: renderer.canvasSize.height)) == nil)
             expect(renderer.dayColumn(at: CGPoint(x: x2, y: 1)) == nil)
         }
+        test("fullRowWidthMatchesAFullTimeline") {
+            // 10 days fit one row: narrow canvas, full-row width for zoom
+            let short = TimelineRenderer(
+                config: makeConfig(end: "2026-06-17", events: []), layout: .continuous)
+            let full = TimelineRenderer(
+                config: makeConfig(end: "2026-07-07", events: []), layout: .continuous)
+            expect(short.canvasSize.width < full.canvasSize.width)
+            expect(short.fullRowWidth == full.canvasSize.width)
+            expect(full.fullRowWidth == full.canvasSize.width)
+            // Same with an explicit days_per_row
+            var config = makeConfig(end: "2026-06-10", events: [])
+            config.daysPerRow = 7
+            let week = TimelineRenderer(config: config, layout: .continuous)
+            config.timelineEnd = Day(string: "2026-07-07")
+            expect(week.fullRowWidth
+                == TimelineRenderer(config: config, layout: .continuous).canvasSize.width)
+        }
         test("editorAnchorAtMarkerAndForUnnamed") {
             let named = point("A", "2026-06-10")
             let unnamed = point("", "2026-07-02")  // not drawn, not laid out
