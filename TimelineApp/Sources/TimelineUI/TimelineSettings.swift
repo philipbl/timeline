@@ -48,32 +48,16 @@ public struct TimelineSettings: View {
             Toggle("Shade weekends", isOn: $config.shadeWeekends)
             Toggle("Shade holidays", isOn: $config.shadeHolidays)
 
-            Picker(
-                "Colors",
-                selection: Binding(
-                    get: {
-                        config.customPalette != nil
-                            ? "custom" : (config.paletteName
-                                ?? TimelineRenderer.palettes[0].name)
-                    },
-                    set: { name in
-                        if name == "custom" {
-                            config.customPalette =
-                                TimelineRenderer.effectivePalette(for: config)
-                        } else {
-                            config.customPalette = nil
-                            config.paletteName =
-                                name == TimelineRenderer.palettes[0].name ? nil : name
-                        }
-                    })
-            ) {
-                ForEach(TimelineRenderer.palettes, id: \.name) { palette in
-                    Text(palette.name.capitalized).tag(palette.name)
-                }
-                Divider()
-                Text("Custom").tag("custom")
+            // A menu Picker on iOS shows only its value, not its label
+            #if os(iOS)
+            HStack {
+                Text("Colors")
+                Spacer()
+                palettePicker
             }
-            .pickerStyle(.menu)
+            #else
+            palettePicker
+            #endif
 
             if config.customPalette != nil {
                 CustomPaletteEditor(
@@ -92,6 +76,35 @@ public struct TimelineSettings: View {
         #endif
         .padding(14)
         .frame(width: popoverWidth)
+    }
+
+    private var palettePicker: some View {
+        Picker(
+            "Colors",
+            selection: Binding(
+                get: {
+                    config.customPalette != nil
+                        ? "custom" : (config.paletteName
+                            ?? TimelineRenderer.palettes[0].name)
+                },
+                set: { name in
+                    if name == "custom" {
+                        config.customPalette =
+                            TimelineRenderer.effectivePalette(for: config)
+                    } else {
+                        config.customPalette = nil
+                        config.paletteName =
+                            name == TimelineRenderer.palettes[0].name ? nil : name
+                    }
+                })
+        ) {
+            ForEach(TimelineRenderer.palettes, id: \.name) { palette in
+                Text(palette.name.capitalized).tag(palette.name)
+            }
+            Divider()
+            Text("Custom").tag("custom")
+        }
+        .pickerStyle(.menu)
     }
 
     /// Add/edit/remove custom holidays (US federal holidays and weekends are
