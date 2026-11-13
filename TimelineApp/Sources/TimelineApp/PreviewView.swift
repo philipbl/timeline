@@ -233,41 +233,18 @@ struct PreviewView: View {
         }
     }
 
-    /// Rect spanning the edited event from its marker up to its label top,
-    /// centered on the marker, in bottom-left (canvas) coordinates — the
-    /// same origin as the popover's host view, so no fragile height-flip is
-    /// needed. The popover attaches above this rect or below it, clearing the
-    /// event's text either way (it flips downward on the top row).
+    /// The renderer's editor anchor, scaled, in bottom-left (canvas)
+    /// coordinates — the same origin as the popover's host view, so no
+    /// fragile height-flip is needed. The popover attaches above this rect
+    /// or below it (it flips downward on the top row).
     private func anchorRect(scale: CGFloat, canvas: CGSize) -> CGRect {
-        guard let id = editingEventID else { return .zero }
-        let renderer = TimelineRenderer(config: config, layout: .continuous)
-        for row in renderer.rows {
-            let placements = renderer.layoutEvents(
-                forRow: row.startDay, numDays: row.numDays)
-            guard let p = placements.first(where: { $0.event.id == id })
-            else { continue }
-            // labelY is the text baseline; the glyphs' visual top is only
-            // about the cap height above it (~0.8 * font size), not the full
-            // line box. Plus a few points of breathing room above the label.
-            let labelTopCanvas =
-                row.baselineY + (p.labelY ?? 0) + renderer.labelFontSize * 0.8 + 6
-            let yBottom = row.baselineY * scale
-            let yTop = labelTopCanvas * scale
-            return CGRect(
-                x: p.markerX * scale, y: yBottom,
-                width: 1, height: max(yTop - yBottom, 1))
-        }
-        // A click-added event isn't laid out until named: anchor at its day,
-        // clearing the lowest label slot so its name shows as it's typed.
-        guard let start = config.events.first(where: { $0.id == id })?.start,
-              let row = renderer.rows.last(where: { $0.startDay <= start })
+        guard let id = editingEventID,
+              let r = TimelineRenderer(config: config, layout: .continuous)
+                .editorAnchor(for: id)
         else { return .zero }
-        let x = renderer.leftMargin
-            + CGFloat(row.startDay.days(until: start)) * renderer.dayWidth
-        let height = renderer.eventBaseOffset + renderer.labelFontSize * 0.8 + 6
         return CGRect(
-            x: x * scale, y: row.baselineY * scale,
-            width: 1, height: height * scale)
+            x: r.minX * scale, y: r.minY * scale,
+            width: 1, height: max(r.height * scale, 1))
     }
 
     /// The canvas's drop target: like `onDrop(of:isTargeted:)`, but refuses

@@ -1,12 +1,12 @@
 import Foundation
 
 /// Result of parsing a free-text event line.
-package struct ParsedEvent: Equatable {
-    package var name: String
-    package var start: Day
-    package var end: Day?
+public struct ParsedEvent: Equatable {
+    public var name: String
+    public var start: Day
+    public var end: Day?
 
-    package init(name: String, start: Day, end: Day? = nil) {
+    public init(name: String, start: Day, end: Day? = nil) {
         self.name = name
         self.start = start
         self.end = end
@@ -18,7 +18,7 @@ package struct ParsedEvent: Equatable {
 /// as the title. Deliberately dependency-free and fully testable; the
 /// Apple Intelligence path (when available) layers on top of this for
 /// fuzzier input, falling back here.
-package enum EventParser {
+public enum EventParser {
 
     private static let months: [String: Int] = [
         "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
@@ -41,7 +41,7 @@ package enum EventParser {
 
     /// Parse a single line into an event. Returns nil only if no usable
     /// title remains; a line with no date defaults to `today`.
-    package static func parse(
+    public static func parse(
         _ rawText: String, relativeTo today: Day = .today(),
         defaultYear: Int? = nil
     ) -> ParsedEvent? {
@@ -53,7 +53,7 @@ package enum EventParser {
 
     /// Like `parse`, but nil when the line has no date (image import skips
     /// undated lines instead of putting them on today).
-    package static func parseDated(
+    public static func parseDated(
         _ rawText: String, relativeTo today: Day = .today(),
         defaultYear: Int? = nil
     ) -> ParsedEvent? {
@@ -78,7 +78,7 @@ package enum EventParser {
     /// Parse a dragged calendar event (iCalendar / .ics, e.g. from
     /// Fantastical or Calendar) into an event. Deterministic — reads SUMMARY
     /// and DTSTART/DTEND straight from the VEVENT.
-    package static func parseICS(_ raw: String) -> ParsedEvent? {
+    public static func parseICS(_ raw: String) -> ParsedEvent? {
         // Unfold continued lines (RFC 5545: a CRLF + space/tab continues).
         let unfolded = raw
             .replacingOccurrences(of: "\r\n ", with: "")
@@ -143,7 +143,7 @@ package enum EventParser {
     }
 
     /// Parse multiple lines (e.g. a pasted list) into events.
-    package static func parseList(
+    public static func parseList(
         _ text: String, relativeTo today: Day = .today(),
         defaultYear: Int? = nil
     ) -> [ParsedEvent] {

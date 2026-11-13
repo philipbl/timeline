@@ -3,8 +3,8 @@ import Foundation
 /// US federal holidays, matching the names of the Python `holidays` package
 /// (with "(observed)" handling folded in: the observed day gets the same
 /// name so adjacent labels merge, as in the CLI).
-package enum USHolidays {
-    package static func holidays(forYear year: Int) -> [Day: String] {
+public enum USHolidays {
+    public static func holidays(forYear year: Int) -> [Day: String] {
         var result: [Day: String] = [:]
 
         func add(_ day: Day, _ name: String) {
@@ -54,7 +54,7 @@ package enum USHolidays {
     }
 
     /// Holidays for every year touched by [start, end].
-    package static func holidays(from start: Day, to end: Day) -> [Day: String] {
+    public static func holidays(from start: Day, to end: Day) -> [Day: String] {
         var result: [Day: String] = [:]
         for year in (start.year - 1)...(end.year + 1) {
             result.merge(holidays(forYear: year)) { a, _ in a }

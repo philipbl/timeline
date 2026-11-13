@@ -478,6 +478,21 @@ enum SelfTests {
             expect(renderer.dayColumn(at: CGPoint(x: x2, y: renderer.canvasSize.height)) == nil)
             expect(renderer.dayColumn(at: CGPoint(x: x2, y: 1)) == nil)
         }
+        test("editorAnchorAtMarkerAndForUnnamed") {
+            let named = point("A", "2026-06-10")
+            let unnamed = point("", "2026-07-02")  // not drawn, not laid out
+            let config = makeConfig(end: "2026-07-07", events: [named, unnamed])
+            let renderer = TimelineRenderer(config: config, layout: .continuous)
+            let x2 = renderer.leftMargin + 2 * renderer.dayWidth
+            // Named: at its dot, from the axis up past the label
+            let a = renderer.editorAnchor(for: named.id)
+            expect(a?.minX == x2 && a?.minY == renderer.rows[0].baselineY)
+            expect((a?.height ?? 0) > renderer.eventBaseOffset)
+            // Unnamed: its day on row 2, up to the lowest label slot
+            let b = renderer.editorAnchor(for: unnamed.id)
+            expect(b?.minX == x2 && b?.minY == renderer.rows[1].baselineY)
+            expect(renderer.editorAnchor(for: UUID()) == nil)
+        }
         test("hitTestFindsBarEnds") {
             let bar = span("Bar", "2026-06-13", "2026-06-16")
             let config = makeConfig(end: "2026-06-22", events: [bar])

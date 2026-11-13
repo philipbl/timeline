@@ -5,10 +5,10 @@ import Foundation
 /// Port of the Python ReportLab renderer (timeline.py). Coordinates are
 /// PDF-style: origin bottom-left, y grows upward — the same convention
 /// ReportLab uses, so the layout math carries over unchanged.
-package struct TimelineRenderer {
+public struct TimelineRenderer {
 
     /// Named palettes, all dark enough to double as label text.
-    package static let palettes: [(name: String, colors: [String])] = [
+    public static let palettes: [(name: String, colors: [String])] = [
         (
             "bright",
             ["#FF6B6B", "#3A86FF", "#FF9F1C", "#9B5DE5", "#00A878", "#E84A8A"]
@@ -35,37 +35,37 @@ package struct TimelineRenderer {
         ),
     ]
 
-    package static func palette(named name: String?) -> [String] {
+    public static func palette(named name: String?) -> [String] {
         palettes.first { $0.name == name }?.colors ?? palettes[0].colors
     }
 
     /// Custom palette from the document wins over a named one.
-    package static func effectivePalette(for config: TimelineConfig) -> [String] {
+    public static func effectivePalette(for config: TimelineConfig) -> [String] {
         if let custom = config.customPalette, !custom.isEmpty { return custom }
         return palette(named: config.paletteName)
     }
 
     /// Default palette, used as a fallback.
-    package static var eventColors: [String] { palettes[0].colors }
+    public static var eventColors: [String] { palettes[0].colors }
 
     /// UI chrome colors; event colors stay the same in both themes.
-    package struct Theme {
-        package var bar: CGColor
-        package var tick: CGColor
-        package var tickMuted: CGColor
-        package var date: CGColor
-        package var dateMuted: CGColor
-        package var weekendBand: CGColor
-        package var pastX: CGColor
-        package var done: CGColor
-        package var title: CGColor
-        package var subtitle: CGColor
-        package var footer: CGColor
-        package var today: CGColor
+    public struct Theme {
+        public var bar: CGColor
+        public var tick: CGColor
+        public var tickMuted: CGColor
+        public var date: CGColor
+        public var dateMuted: CGColor
+        public var weekendBand: CGColor
+        public var pastX: CGColor
+        public var done: CGColor
+        public var title: CGColor
+        public var subtitle: CGColor
+        public var footer: CGColor
+        public var today: CGColor
         /// Label opacity for tentative events (alpha dims muddier on dark)
-        package var tentativeAlpha: CGFloat
+        public var tentativeAlpha: CGFloat
 
-        package static let light = Theme(
+        public static let light = Theme(
             bar: cg("#33333B"),
             tick: cg("#4C4C55"),
             tickMuted: cg("#B3B6BC"),
@@ -80,7 +80,7 @@ package struct TimelineRenderer {
             today: cg("#C77D00"),
             tentativeAlpha: 0.6)
 
-        package static let dark = Theme(
+        public static let dark = Theme(
             bar: cg("#C8C8D0"),
             tick: cg("#9A9AA4"),
             tickMuted: cg("#55555E"),
@@ -99,12 +99,12 @@ package struct TimelineRenderer {
     /// Paged reproduces the CLI's letter-landscape pages (PDF export).
     /// Continuous lays every row on one tall canvas with the title once
     /// (app preview and PNG export).
-    package enum Layout {
+    public enum Layout {
         case paged
         case continuous
     }
 
-    package static func cg(_ hex: String) -> CGColor {
+    public static func cg(_ hex: String) -> CGColor {
         var value: UInt64 = 0
         let cleaned = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
         Scanner(string: cleaned).scanHexInt64(&value)
@@ -118,41 +118,41 @@ package struct TimelineRenderer {
     }
 
     // Page geometry (US letter, landscape)
-    package static let pageSize = CGSize(width: 792, height: 612)
-    package let leftMargin: CGFloat = 54
-    package let rightMargin: CGFloat = 54
-    package let baseTopMargin: CGFloat = 54
-    package let bottomMargin: CGFloat = 54
+    public static let pageSize = CGSize(width: 792, height: 612)
+    public let leftMargin: CGFloat = 54
+    public let rightMargin: CGFloat = 54
+    public let baseTopMargin: CGFloat = 54
+    public let bottomMargin: CGFloat = 54
 
     // Timeline visual constants — keep in sync with timeline.py
-    package let dayWidth: CGFloat  // 30 by default; set from days_per_row
-    package let tickHeight: CGFloat = 12
-    package let dotRadius: CGFloat = 4.5
-    package let rangeBaseOffset: CGFloat = 0  // bars sit on the timeline axis
-    package let rangeStackSpacing: CGFloat = 9
-    package let eventVerticalSpacing: CGFloat = 16
-    package let eventBaseOffset: CGFloat = 25
-    package let rowDepthBelow: CGFloat = 52
-    package let labelFontSize: CGFloat = 9
-    package let labelTextHeight: CGFloat = 12
-    package static let noteFontSize: CGFloat = 7
-    package static let noteLineHeight: CGFloat = 10
-    package static let maxNoteWidth: CGFloat = 140
+    public let dayWidth: CGFloat  // 30 by default; set from days_per_row
+    public let tickHeight: CGFloat = 12
+    public let dotRadius: CGFloat = 4.5
+    public let rangeBaseOffset: CGFloat = 0  // bars sit on the timeline axis
+    public let rangeStackSpacing: CGFloat = 9
+    public let eventVerticalSpacing: CGFloat = 16
+    public let eventBaseOffset: CGFloat = 25
+    public let rowDepthBelow: CGFloat = 52
+    public let labelFontSize: CGFloat = 9
+    public let labelTextHeight: CGFloat = 12
+    public static let noteFontSize: CGFloat = 7
+    public static let noteLineHeight: CGFloat = 10
+    public static let maxNoteWidth: CGFloat = 140
     /// Hard cap on canvas note lines; beyond this the note is truncated with
     /// an ellipsis. The editor still allows longer notes — this is display
     /// only so a long note can't dominate the timeline.
-    package static let maxNoteLines = 4
+    public static let maxNoteLines = 4
 
     /// The note width budget for a marker at `markerX`. Near the edges the
     /// centered note would overflow the canvas, so clamp to twice the
     /// distance to the nearer edge (minus a little padding).
-    package static func noteMaxWidth(markerX: CGFloat, canvasWidth: CGFloat) -> CGFloat {
+    public static func noteMaxWidth(markerX: CGFloat, canvasWidth: CGFloat) -> CGFloat {
         let edge = min(markerX, canvasWidth - markerX)
         return min(maxNoteWidth, max(40, 2 * edge - 8))
     }
 
     /// Trims `s` and appends an ellipsis so the result fits `maxWidth`.
-    package static func truncated(_ s: String, font: CTFont, maxWidth: CGFloat) -> String {
+    public static func truncated(_ s: String, font: CTFont, maxWidth: CGFloat) -> String {
         var t = s
         while !t.isEmpty && textWidth(t + "…", font: font) > maxWidth {
             t.removeLast()
@@ -162,7 +162,7 @@ package struct TimelineRenderer {
 
     /// Greedy word-wrap of a note to lines no wider than `maxWidth`, capped
     /// at `maxLines` (the last visible line gets an ellipsis when cut).
-    package static func wrappedNoteLines(
+    public static func wrappedNoteLines(
         _ text: String, font: CTFont, maxWidth: CGFloat,
         maxLines: Int = maxNoteLines
     ) -> [String] {
@@ -194,16 +194,16 @@ package struct TimelineRenderer {
         }
     }
 
-    package let config: TimelineConfig
-    package let layout: Layout
-    package let theme: Theme
-    package let includeGenerated: Bool
-    package let showToday: Bool
-    package let startDay: Day
-    package let endDay: Day
-    package let totalDays: Int
-    package let maxDaysPerRow: Int
-    package let topMargin: CGFloat
+    public let config: TimelineConfig
+    public let layout: Layout
+    public let theme: Theme
+    public let includeGenerated: Bool
+    public let showToday: Bool
+    public let startDay: Day
+    public let endDay: Day
+    public let totalDays: Int
+    public let maxDaysPerRow: Int
+    public let topMargin: CGFloat
     /// Base top margin actually used (tighter for the on-screen continuous
     /// layout than the paged print margin); the title baseline sits here.
     private let topBaseMargin: CGFloat
@@ -213,37 +213,37 @@ package struct TimelineRenderer {
     private let eventColorMap: [UUID: CGColor]
     private let usHolidays: [Day: String]
 
-    package struct Placement {
-        package var event: TimelineEvent
-        package var isRange: Bool
-        package var startX: CGFloat
-        package var endX: CGFloat
-        package var markerX: CGFloat
-        package var lineYOffset: CGFloat
-        package var continuesLeft: Bool
-        package var continuesRight: Bool
-        package var wedgeIndex: Int
-        package var wedgeCount: Int
-        package var labelX: CGFloat?
-        package var labelY: CGFloat?
-        package var textWidth: CGFloat
+    public struct Placement {
+        public var event: TimelineEvent
+        public var isRange: Bool
+        public var startX: CGFloat
+        public var endX: CGFloat
+        public var markerX: CGFloat
+        public var lineYOffset: CGFloat
+        public var continuesLeft: Bool
+        public var continuesRight: Bool
+        public var wedgeIndex: Int
+        public var wedgeCount: Int
+        public var labelX: CGFloat?
+        public var labelY: CGFloat?
+        public var textWidth: CGFloat
     }
 
-    package struct Row {
-        package var startDay: Day
-        package var numDays: Int
-        package var baselineY: CGFloat
-        package var pageIndex: Int
+    public struct Row {
+        public var startDay: Day
+        public var numDays: Int
+        public var baselineY: CGFloat
+        public var pageIndex: Int
     }
 
-    package let rows: [Row]
+    public let rows: [Row]
     /// Page size for paged layout; full canvas size for continuous.
-    package let canvasSize: CGSize
-    package var pageCount: Int { (rows.map(\.pageIndex).max() ?? 0) + 1 }
+    public let canvasSize: CGSize
+    public var pageCount: Int { (rows.map(\.pageIndex).max() ?? 0) + 1 }
 
     /// Default palette assignment, exposed so the editor can show each
     /// event's effective color.
-    package static func resolvedColorHex(for config: TimelineConfig) -> [UUID: String] {
+    public static func resolvedColorHex(for config: TimelineConfig) -> [UUID: String] {
         let palette = effectivePalette(for: config)
         // Unnamed events aren't drawn, so they don't consume a palette
         // slot — otherwise adding a blank event shifts everyone's color.
@@ -268,7 +268,7 @@ package struct TimelineRenderer {
     /// events. Lets the editor show the right color immediately instead of
     /// defaulting to the first palette slot and snapping after a name is
     /// typed.
-    package static func predictedColorHex(for config: TimelineConfig, start: Day) -> String {
+    public static func predictedColorHex(for config: TimelineConfig, start: Day) -> String {
         let palette = effectivePalette(for: config)
         // Named events with start <= ours precede it (stable sort keeps a
         // freshly added event after same-day ones).
@@ -278,7 +278,7 @@ package struct TimelineRenderer {
         return palette[priorNamed % palette.count]
     }
 
-    package init(
+    public init(
         config: TimelineConfig, layout: Layout = .paged, theme: Theme = .light,
         includeGenerated: Bool = false, showToday: Bool = false
     ) {
@@ -424,14 +424,14 @@ package struct TimelineRenderer {
         self.rows = built
     }
 
-    package func color(for event: TimelineEvent) -> CGColor {
+    public func color(for event: TimelineEvent) -> CGColor {
         if event.done { return theme.done }
         return eventColorMap[event.id] ?? Self.cg(Self.eventColors[0])
     }
 
     // MARK: - Calendar helpers
 
-    package func isHoliday(_ day: Day) -> Bool {
+    public func isHoliday(_ day: Day) -> Bool {
         if usHolidays[day] != nil { return true }
         for holiday in config.customHolidays {
             if holiday.start <= day && day <= holiday.effectiveEnd { return true }
@@ -439,17 +439,17 @@ package struct TimelineRenderer {
         return false
     }
 
-    package func isWeekendOrHoliday(_ day: Day) -> Bool {
+    public func isWeekendOrHoliday(_ day: Day) -> Bool {
         day.isWeekend || isHoliday(day)
     }
 
     /// Whether a day gets a gray band, per the shading options.
-    package func shouldShade(_ day: Day) -> Bool {
+    public func shouldShade(_ day: Day) -> Bool {
         (config.shadeWeekends && day.isWeekend)
             || (config.shadeHolidays && isHoliday(day))
     }
 
-    package func holidayName(_ day: Day) -> String? {
+    public func holidayName(_ day: Day) -> String? {
         if let us = usHolidays[day] { return us }
         for holiday in config.customHolidays {
             if !holiday.name.isEmpty, holiday.start <= day, day <= holiday.effectiveEnd {
@@ -461,11 +461,11 @@ package struct TimelineRenderer {
 
     // MARK: - Text
 
-    package static func font(_ name: String, _ size: CGFloat) -> CTFont {
+    public static func font(_ name: String, _ size: CGFloat) -> CTFont {
         CTFontCreateWithName(name as CFString, size, nil)
     }
 
-    package static func textWidth(_ text: String, font: CTFont) -> CGFloat {
+    public static func textWidth(_ text: String, font: CTFont) -> CGFloat {
         // CoreText attribute keys, not AppKit's bridged ones — the Quick
         // Look thumbnail target compiles this file without AppKit
         let attributed = NSAttributedString(
@@ -477,9 +477,9 @@ package struct TimelineRenderer {
         return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
     }
 
-    package enum TextAlign { case left, center, right }
+    public enum TextAlign { case left, center, right }
 
-    package static func drawText(
+    public static func drawText(
         _ text: String, at point: CGPoint, font: CTFont, color: CGColor,
         align: TextAlign = .left, in ctx: CGContext
     ) {
@@ -507,7 +507,7 @@ package struct TimelineRenderer {
 
     // MARK: - Layout (static so init can use it before self is ready)
 
-    package static func layoutEvents(
+    public static func layoutEvents(
         forRow rowStart: Day, numDays: Int, events: [TimelineEvent],
         leftMargin: CGFloat, dayWidth: CGFloat, canvasWidth: CGFloat,
         rangeBaseOffset: CGFloat, rangeStackSpacing: CGFloat,
@@ -645,7 +645,7 @@ package struct TimelineRenderer {
         return placements
     }
 
-    package func layoutEvents(forRow rowStart: Day, numDays: Int) -> [Placement] {
+    public func layoutEvents(forRow rowStart: Day, numDays: Int) -> [Placement] {
         var unused: CGFloat = 0
         return Self.layoutEvents(
             forRow: rowStart, numDays: numDays, events: sortedEvents,
@@ -660,7 +660,7 @@ package struct TimelineRenderer {
 
     /// Which part of an event a point lands on: the whole event (move)
     /// or one end of a range bar (resize).
-    package enum EventHitPart {
+    public enum EventHitPart {
         case whole
         case start
         case end
@@ -669,7 +669,7 @@ package struct TimelineRenderer {
     /// The event at a canvas point (bottom-left origin), if any.
     /// Markers, bars, and labels are all grabbable, with a little slop;
     /// the ends of a range bar report as resize handles.
-    package func eventHit(at point: CGPoint) -> (id: UUID, part: EventHitPart)? {
+    public func eventHit(at point: CGPoint) -> (id: UUID, part: EventHitPart)? {
         for row in rows {
             let placements = layoutEvents(forRow: row.startDay, numDays: row.numDays)
             // Later placements draw on top, so search them first
@@ -709,14 +709,14 @@ package struct TimelineRenderer {
     }
 
     /// Back-compat convenience for whole-event hits.
-    package func eventID(at point: CGPoint) -> UUID? {
+    public func eventID(at point: CGPoint) -> UUID? {
         eventHit(at: point)?.id
     }
 
     /// The day under a canvas point: nearest row by vertical distance,
     /// nearest tick by horizontal, clamped to the row. Lets drags track
     /// the pointer across rows instead of only sliding horizontally.
-    package func day(at point: CGPoint) -> Day {
+    public func day(at point: CGPoint) -> Day {
         guard let row = rows.min(by: {
             abs($0.baselineY - point.y) < abs($1.baselineY - point.y)
         }) else { return startDay }
@@ -730,7 +730,7 @@ package struct TimelineRenderer {
     /// through its date labels below — contains the point, and that row's
     /// nearest day. nil over the title, below the last row, or more than
     /// half a day past either end of the row.
-    package func dayColumn(at point: CGPoint) -> Day? {
+    public func dayColumn(at point: CGPoint) -> Day? {
         // Rows tile the canvas top to bottom; a row's band ends
         // rowDepthBelow under its baseline, where the next one begins.
         guard point.y <= canvasSize.height - topMargin,
@@ -743,11 +743,38 @@ package struct TimelineRenderer {
         return row.startDay.shifted(days: index)
     }
 
+    /// Where an event's editor popover attaches, in canvas coordinates: a
+    /// zero-width rect at the marker, from the axis up to the top of the
+    /// label, so the popover clears the event's text above or below. An
+    /// unnamed (just-added) event isn't laid out, so it gets its day and the
+    /// lowest label slot, leaving room for the name as it's typed. nil if
+    /// the event isn't on the timeline.
+    public func editorAnchor(for id: UUID) -> CGRect? {
+        for row in rows {
+            let placements = layoutEvents(forRow: row.startDay, numDays: row.numDays)
+            guard let p = placements.first(where: { $0.event.id == id }) else { continue }
+            // labelY is the text baseline; the glyphs' visual top is only
+            // about the cap height above it (~0.8 * font size), not the full
+            // line box. Plus a few points of breathing room above the label.
+            let labelTop = row.baselineY + (p.labelY ?? 0) + labelFontSize * 0.8 + 6
+            return CGRect(
+                x: p.markerX, y: row.baselineY,
+                width: 0, height: labelTop - row.baselineY)
+        }
+        guard let start = config.events.first(where: { $0.id == id })?.start,
+              let row = rows.last(where: { $0.startDay <= start })
+        else { return nil }
+        let x = leftMargin + CGFloat(row.startDay.days(until: start)) * dayWidth
+        return CGRect(
+            x: x, y: row.baselineY,
+            width: 0, height: eventBaseOffset + labelFontSize * 0.8 + 6)
+    }
+
     // MARK: - Drawing
 
     /// Draw one page (paged) or the whole canvas (continuous, page 0)
     /// into a PDF-coordinate (bottom-left origin) context.
-    package func drawPage(_ pageIndex: Int, in ctx: CGContext) {
+    public func drawPage(_ pageIndex: Int, in ctx: CGContext) {
         // The live canvas redraws a tile at a time; skip rows outside it.
         // Rows stack contiguously: each spans from rowDepthBelow under its
         // baseline up to where the row above ends (or the page top).
@@ -948,7 +975,7 @@ package struct TimelineRenderer {
     /// X marks only make sense on an actively tracked timeline. A
     /// document without explicit bounds is historical/freeform — don't
     /// cross off its days.
-    package var marksPastDays: Bool {
+    public var marksPastDays: Bool {
         config.timelineStart != nil || config.timelineEnd != nil
     }
 
