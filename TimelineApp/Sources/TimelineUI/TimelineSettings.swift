@@ -4,10 +4,14 @@ import TimelineCore
 /// Popover content for document-level settings: title, date range,
 /// days-per-row, shading, and palette. Replaces the old sidebar's
 /// "Timeline" section in the canvas-first redesign.
-struct TimelineSettings: View {
+public struct TimelineSettings: View {
     @Binding var config: TimelineConfig
 
-    var body: some View {
+    public init(config: Binding<TimelineConfig>) {
+        self._config = config
+    }
+
+    public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Timeline")
                 .font(.headline)
@@ -83,9 +87,11 @@ struct TimelineSettings: View {
             holidaysSection
         }
         .toggleStyle(.switch)
+        #if os(macOS)
         .controlSize(.small)
+        #endif
         .padding(14)
-        .frame(width: 300)
+        .frame(width: popoverWidth)
     }
 
     /// Add/edit/remove custom holidays (US federal holidays and weekends are

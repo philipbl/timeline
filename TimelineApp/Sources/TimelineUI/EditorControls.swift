@@ -3,6 +3,13 @@ import TimelineCore
 
 /// Shared form controls used by the settings and event/holiday editors.
 
+/// Width of the event editor and timeline settings popovers.
+#if os(macOS)
+let popoverWidth: CGFloat = 300
+#else
+let popoverWidth: CGFloat = 360  // touch-sized controls
+#endif
+
 /// Row of color wells for a user-defined palette, with add/remove.
 struct CustomPaletteEditor: View {
     @Binding var colors: [String]
@@ -43,11 +50,16 @@ struct CustomPaletteEditor: View {
 }
 
 /// DatePicker bound to a Day.
-struct DayPicker: View {
+public struct DayPicker: View {
     let label: String
     @Binding var day: Day
 
-    var body: some View {
+    public init(label: String, day: Binding<Day>) {
+        self.label = label
+        self._day = day
+    }
+
+    public var body: some View {
         DatePicker(
             label,
             selection: Binding(
@@ -58,12 +70,18 @@ struct DayPicker: View {
 }
 
 /// Toggleable optional date (timeline start/end overrides).
-struct OptionalDayRow: View {
+public struct OptionalDayRow: View {
     let label: String
     @Binding var day: Day?
     let defaultDay: Day
 
-    var body: some View {
+    public init(label: String, day: Binding<Day?>, defaultDay: Day) {
+        self.label = label
+        self._day = day
+        self.defaultDay = defaultDay
+    }
+
+    public var body: some View {
         HStack {
             Toggle(
                 label,
@@ -150,7 +168,7 @@ struct HolidayRow: View {
 }
 
 extension Color {
-    init(hex: String) {
+    public init(hex: String) {
         var value: UInt64 = 0
         let cleaned = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
         Scanner(string: cleaned).scanHexInt64(&value)
@@ -162,15 +180,22 @@ extension Color {
     }
 
     var hexString: String {
+        #if os(macOS)
         let ns = NSColor(self).usingColorSpace(.sRGB) ?? .black
+        let (r, g, b) = (ns.redComponent, ns.greenComponent, ns.blueComponent)
+        #else
+        // Extended sRGB: P3 picks can fall outside 0...1
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0
+        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: nil)
+        (r, g, b) = (min(max(r, 0), 1), min(max(g, 0), 1), min(max(b, 0), 1))
+        #endif
         return String(
             format: "#%02X%02X%02X",
-            Int(round(ns.redComponent * 255)),
-            Int(round(ns.greenComponent * 255)),
-            Int(round(ns.blueComponent * 255)))
+            Int(round(r * 255)), Int(round(g * 255)), Int(round(b * 255)))
     }
 }
 
+#if os(macOS)
 /// A pure-SwiftUI switch that mirrors the macOS toggle. Used in the event
 /// editor because the AppKit-backed Toggle(.switch) renders in its inactive
 /// (gray) state on first appearance inside our .applicationDefined popover.
@@ -196,3 +221,4 @@ struct EditorSwitchStyle: ToggleStyle {
         .contentShape(Rectangle())
     }
 }
+#endif

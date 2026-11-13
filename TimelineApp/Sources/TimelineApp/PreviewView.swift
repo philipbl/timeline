@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import TimelineCore
+import TimelineUI
 import UniformTypeIdentifiers
 
 /// Live timeline canvas: the renderer draws vectors straight into a view

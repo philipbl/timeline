@@ -4,7 +4,7 @@ import TimelineCore
 /// Popover content for creating or editing one event. A natural-language
 /// quick-add field sits on top (parser fills the fields); structured
 /// fields below for precise edits.
-struct EventEditor: View {
+public struct EventEditor: View {
     @Binding var event: TimelineEvent
     /// nil when creating a brand-new event (no Delete button).
     var onDelete: (() -> Void)?
@@ -27,7 +27,22 @@ struct EventEditor: View {
     @FocusState private var quickFocused: Bool
     @FocusState private var nameFocused: Bool
 
-    var body: some View {
+    public init(
+        event: Binding<TimelineEvent>, onDelete: (() -> Void)?,
+        onClose: @escaping () -> Void, onCancel: @escaping () -> Void,
+        referenceDay: Day, showQuickAdd: Bool = true,
+        resolvedColorHex: String = "#9A9AA2"
+    ) {
+        self._event = event
+        self.onDelete = onDelete
+        self.onClose = onClose
+        self.onCancel = onCancel
+        self.referenceDay = referenceDay
+        self.showQuickAdd = showQuickAdd
+        self.resolvedColorHex = resolvedColorHex
+    }
+
+    public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             // Natural-language quick add (new events only, once)
             if showQuickAdd && !quickApplied {
@@ -118,17 +133,23 @@ struct EventEditor: View {
                     .keyboardShortcut(.return, modifiers: .command)
             }
         }
+        #if os(macOS)
         .toggleStyle(EditorSwitchStyle())
         .controlSize(.small)
+        #else
+        .toggleStyle(.switch)  // the AppKit popover glitch doesn't apply
+        #endif
         .padding(14)
-        .frame(width: 300)
+        .frame(width: popoverWidth)
         .onAppear {
             // Click-added events skip quick add; start typing the name
             if showQuickAdd { quickFocused = true } else if event.name.isEmpty {
                 nameFocused = true
             }
         }
+        #if os(macOS)
         .onExitCommand { onCancel() }  // Escape
+        #endif
     }
 
     private var colorRow: some View {

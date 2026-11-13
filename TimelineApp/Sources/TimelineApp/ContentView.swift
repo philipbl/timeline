@@ -2,6 +2,7 @@ import AppKit
 import PDFKit
 import SwiftUI
 import TimelineCore
+import TimelineUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {

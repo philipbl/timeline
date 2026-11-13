@@ -7,6 +7,7 @@ let package = Package(
     products: [
         // For the iPad app's Xcode project, which links the package by product
         .library(name: "TimelineCore", targets: ["TimelineCore"]),
+        .library(name: "TimelineUI", targets: ["TimelineUI"]),
     ],
     dependencies: [
         .package(url: "https://github.com/jpsim/Yams.git", from: "5.0.0")
@@ -20,9 +21,17 @@ let package = Package(
             path: "Sources/TimelineCore",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        // SwiftUI shared by the Mac and iPad apps: the document type, event
+        // editor, timeline settings and their controls.
+        .target(
+            name: "TimelineUI",
+            dependencies: ["TimelineCore"],
+            path: "Sources/TimelineUI",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
         .executableTarget(
             name: "TimelineApp",
-            dependencies: ["TimelineCore", "llama"],
+            dependencies: ["TimelineCore", "TimelineUI", "llama"],
             path: "Sources/TimelineApp",
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [

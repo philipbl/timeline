@@ -6,6 +6,7 @@
 
 import Foundation
 import TimelineCore
+import TimelineUI
 
 private var currentTest = ""
 private var failureCount = 0

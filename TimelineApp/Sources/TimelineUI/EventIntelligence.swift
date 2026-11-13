@@ -1,8 +1,8 @@
 import Foundation
+import TimelineCore
 
 #if canImport(FoundationModels)
 import FoundationModels
-import TimelineCore
 #endif
 
 /// Turns free text into an event. Uses Apple Intelligence (on-device
@@ -12,7 +12,7 @@ import TimelineCore
 /// Plain string generation is used rather than @Generable guided output:
 /// the FoundationModels macros need a plugin the SwiftPM command-line
 /// build can't load, so we ask for a strict line format and parse it.
-enum EventIntelligence {
+public enum EventIntelligence {
     /// Apple Intelligence is opt-in (UserDefaults "useAppleIntelligence",
     /// default off): the on-device model gives nondeterministic and often
     /// wrong results for this task, so the deterministic EventParser is the
@@ -21,11 +21,11 @@ enum EventIntelligence {
         UserDefaults.standard.bool(forKey: "useAppleIntelligence")
     }
 
-    static func parse(
+    public static func parse(
         _ text: String, relativeTo today: Day
     ) async -> ParsedEvent? {
         #if canImport(FoundationModels)
-        if useAppleIntelligence, #available(macOS 26.0, *),
+        if useAppleIntelligence, #available(macOS 26.0, iOS 26.0, *),
            let ai = await appleIntelligence(text, today) {
             return ai
         }
@@ -34,7 +34,7 @@ enum EventIntelligence {
     }
 
     #if canImport(FoundationModels)
-    @available(macOS 26.0, *)
+    @available(macOS 26.0, iOS 26.0, *)
     private static func appleIntelligence(
         _ text: String, _ today: Day
     ) async -> ParsedEvent? {
@@ -63,7 +63,7 @@ enum EventIntelligence {
     #endif
 
     /// Parse the model's "TITLE/START/END" reply. Internal for testing.
-    static func parseReply(_ reply: String, original: String) -> ParsedEvent? {
+    public static func parseReply(_ reply: String, original: String) -> ParsedEvent? {
         var title = ""
         var startStr = ""
         var endStr = ""
