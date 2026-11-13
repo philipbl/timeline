@@ -6,7 +6,8 @@ for ranges) to a live canvas, PDF, PNG, print, and Quick Look. Also ships an MCP
 public at github.com/philipbl/timeline.
 
 Toolchain: the Mac app is Swift Package Manager only — Command Line Tools are
-enough — Swift 6.x, macOS 26 SDK; deployment targets macOS 14 / iOS 17.
+enough — Swift 6.x, macOS 26 SDK; deployment targets macOS 14 / iOS 17 (the
+package) / iPadOS 18 (the iPad app, for `UIGestureRecognizerRepresentable`).
 Package is in `TimelineApp/` (dependencies: Yams, and llama.cpp as a prebuilt
 `binaryTarget` xcframework pinned to a release — no Xcode/Metal compile). The
 iPad app is the one Xcode project, `TimelineiOS/Timeline.xcodeproj` (needs
@@ -27,11 +28,13 @@ mention it are historical.
   version 0.1, bundle ID `com.philipbl.timeline.ios`). Works: document
   browser (Files / On My iPad › Timeline), the canvas (tiled vector drawing,
   pinch zoom 25–300%, light/dark), tap an event to edit in a popover, tap an
-  empty day to add, + with quick add, timeline settings, undo/redo buttons.
-  Not built yet: drag to move/resize events, export/share/print, find, image
+  empty day to add, + with quick add, timeline settings, undo/redo buttons,
+  press-and-hold then drag to move an event or resize a bar end (one undo
+  step; a plain drag scrolls). Not built yet: export/share/print, find, image
   import (Gemma left out: the pinned llama.cpp build has no Simulator slice
   and the model is 5 GB), text/.ics drops, deep links, an app icon, Quick Look
-  thumbnails on iOS. Rough edge: custom-holiday rows in the settings popover
+  thumbnails on iOS, auto-scroll while dragging near an edge, finger-sized
+  hit slop (bar ends use the Mac's 8pt handles, scaled by zoom). Rough edge: custom-holiday rows in the settings popover
   render centered with blue dates on iOS (DisclosureGroup label styling).
 - Deferred ideas (discussed, not built): drag across empty days to create a
   range event; a hover cue showing which day a click would add.
@@ -194,6 +197,12 @@ the YAML/MCP round-trip tests in `SelfTests`.
   CoreAnimation hold ~3 copies, which reached 430–770 MB for a year-long
   timeline. `drawPage` skips rows outside the clip so tile redraws stay
   cheap. Measure with `footprint <pid>`.
+- iPad canvas: SwiftUI's `LongPressGesture().sequenced(before: DragGesture())`
+  on ScrollView content stops the ScrollView scrolling at all, even as a
+  `simultaneousGesture` (iPadOS 27). The hold-to-drag is a UIKit
+  `UILongPressGestureRecognizer` via `UIGestureRecognizerRepresentable`
+  instead: it fails when the finger moves early, so swipes scroll, and it
+  reports `.cancelled`, which ends the drag (closing its undo step).
 - No double-click handler on the canvas: pairing it with single-click delays
   every click ~0.3 s.
 - In Swift, `"\r\n"` is a **single Character** — split lines on `\.isNewline`,

@@ -15,6 +15,8 @@ struct DocumentView: View {
     /// Added with +: edited in a popover on the button, with quick add.
     @State private var fromButton = false
     @State private var showSettings = false
+    /// The config before the drag in progress, for its single undo step.
+    @State private var dragOriginalConfig: TimelineConfig?
 
     var body: some View {
         TimelineCanvas(
@@ -30,6 +32,7 @@ struct DocumentView: View {
             onTapDay: { day in
                 insertEvent(TimelineEvent(name: "", start: day), fromButton: false)
             },
+            onMoveEvent: moveEvent,
             editor: { editor(quickAdd: false) }
         )
         .toolbar {
@@ -105,6 +108,24 @@ struct DocumentView: View {
                 config.events.sort { $0.start < $1.start }
                 document.update(config, undoManager: undoManager)
             })
+    }
+
+    /// Move or resize by whole days during a drag (as the Mac's
+    /// ContentView does): live changes skip the undo manager, the release
+    /// registers one undo step.
+    private func moveEvent(
+        id: UUID, part: TimelineRenderer.EventHitPart, dayDelta: Int, isFinal: Bool
+    ) {
+        if dragOriginalConfig == nil { dragOriginalConfig = document.config }
+        guard let original = dragOriginalConfig else { return }
+        let shifted = original.shiftingEvent(id: id, part: part, by: dayDelta)
+        if isFinal {
+            document.config = original  // so the undo snapshot covers the drag
+            document.update(shifted, undoManager: undoManager)
+            dragOriginalConfig = nil
+        } else if document.config != shifted {
+            document.config = shifted
+        }
     }
 
     /// + : a new event today, clamped to the timeline's explicit bounds.

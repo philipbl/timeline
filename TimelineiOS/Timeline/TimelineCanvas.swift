@@ -5,18 +5,26 @@ import UIKit
 
 /// The scrollable, pinch-zoomable timeline. Taps work like clicks on the Mac
 /// canvas: an event opens its editor in a popover at the event, an empty day
-/// (its label area or date labels) adds an event there.
+/// (its label area or date labels) adds an event there. Press and hold an
+/// event, then drag, to move it (or a bar's end, to resize it) — a plain
+/// drag scrolls.
 struct TimelineCanvas<Editor: View>: View {
     let config: TimelineConfig
     let editingEventID: UUID?
     @Binding var editorPresented: Bool
     let onTapEvent: (UUID) -> Void
     let onTapDay: (Day) -> Void
+    /// (event, part, days moved, released): live while dragging, then once
+    /// on release.
+    let onMoveEvent: (UUID, TimelineRenderer.EventHitPart, Int, Bool) -> Void
     @ViewBuilder let editor: () -> Editor
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var zoom: CGFloat = 1
     @State private var gestureBaseZoom: CGFloat?
+    @State private var dragTarget:
+        (id: UUID, part: TimelineRenderer.EventHitPart, anchorDay: Day)?
+    @State private var dragDelta = 0
 
     var body: some View {
         let dark = colorScheme == .dark
@@ -32,6 +40,15 @@ struct TimelineCanvas<Editor: View>: View {
                     .frame(width: displayWidth, height: canvas.height * scale)
                     .contentShape(Rectangle())
                     .background(TiledCanvas(config: config, dark: dark))
+                    .gesture(HoldToDrag { state, location in
+                        handleHold(
+                            state, at: location, renderer, scale: scale,
+                            canvasHeight: canvas.height)
+                    })
+                    .sensoryFeedback(.impact, trigger: dragTarget?.id) { _, new in
+                        new != nil  // picked up
+                    }
+                    .sensoryFeedback(.selection, trigger: dragDelta)
                     .onTapGesture { location in
                         // View points are top-left; the renderer's bottom-left
                         let point = CGPoint(
@@ -64,6 +81,35 @@ struct TimelineCanvas<Editor: View>: View {
                 .onEnded { _ in gestureBaseZoom = nil })
     }
 
+    /// Hold, then drag: the event follows the finger a day at a time (delta
+    /// = days from the day grabbed to the day under the finger, so dragging
+    /// to another row works too). A cancelled hold ends the drag where it
+    /// is, so its undo step and snapshot still close.
+    private func handleHold(
+        _ state: UIGestureRecognizer.State, at location: CGPoint,
+        _ renderer: TimelineRenderer, scale: CGFloat, canvasHeight: CGFloat
+    ) {
+        // View points are top-left; the renderer's bottom-left
+        let point = CGPoint(x: location.x / scale, y: canvasHeight - location.y / scale)
+        switch state {
+        case .began:
+            guard let hit = renderer.eventHit(at: point) else { return }
+            dragTarget = (hit.id, hit.part, renderer.day(at: point))
+            dragDelta = 0
+        case .changed:
+            guard let target = dragTarget else { return }
+            dragDelta = target.anchorDay.days(until: renderer.day(at: point))
+            onMoveEvent(target.id, target.part, dragDelta, false)
+        case .ended, .cancelled, .failed:
+            guard let target = dragTarget else { return }
+            onMoveEvent(target.id, target.part, dragDelta, true)
+            dragTarget = nil
+            dragDelta = 0
+        default:
+            break
+        }
+    }
+
     /// The renderer's editor anchor in this view's top-left coordinates.
     private func anchor(
         _ renderer: TimelineRenderer, scale: CGFloat, canvasHeight: CGFloat
@@ -73,6 +119,26 @@ struct TimelineCanvas<Editor: View>: View {
         return CGRect(
             x: r.minX * scale, y: (canvasHeight - r.maxY) * scale,
             width: 1, height: max(r.height * scale, 1))
+    }
+}
+
+/// A UIKit long press. SwiftUI's long-press-then-drag gesture stops the
+/// canvas's ScrollView from scrolling at all (even as a simultaneous
+/// gesture); UIKit's fails as soon as the finger moves before the hold
+/// completes, leaving plain drags to the scroll view.
+private struct HoldToDrag: UIGestureRecognizerRepresentable {
+    let onChange: (UIGestureRecognizer.State, CGPoint) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let recognizer = UILongPressGestureRecognizer()
+        recognizer.minimumPressDuration = 0.3
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(
+        _ recognizer: UILongPressGestureRecognizer, context: Context
+    ) {
+        onChange(recognizer.state, context.converter.localLocation)
     }
 }
 
