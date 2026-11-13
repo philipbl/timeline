@@ -3,14 +3,26 @@ import PackageDescription
 
 let package = Package(
     name: "TimelineApp",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v14), .iOS(.v17)],
+    products: [
+        // For the iPad app's Xcode project, which links the package by product
+        .library(name: "TimelineCore", targets: ["TimelineCore"]),
+    ],
     dependencies: [
         .package(url: "https://github.com/jpsim/Yams.git", from: "5.0.0")
     ],
     targets: [
+        // Model, YAML, renderer and parser: no AppKit, so the Mac app, both
+        // Quick Look extensions and the iPad app share one copy.
+        .target(
+            name: "TimelineCore",
+            dependencies: ["Yams"],
+            path: "Sources/TimelineCore",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
         .executableTarget(
             name: "TimelineApp",
-            dependencies: ["Yams", "llama"],
+            dependencies: ["TimelineCore", "llama"],
             path: "Sources/TimelineApp",
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [
@@ -25,12 +37,11 @@ let package = Package(
             url: "https://github.com/ggml-org/llama.cpp/releases/download/b12110/llama-b12110-xcframework.zip",
             checksum: "fca702506b04cba11c7f1226056371d16ddfa80e1248da979166a1eec36c415f"
         ),
-        // Quick Look preview appex. Shares renderer sources via symlinks
-        // (SPM forbids one file in two targets); the entry point is the
-        // extension loader, not main.swift.
+        // Quick Look preview appex. The entry point is the extension
+        // loader, not main.swift.
         .executableTarget(
             name: "TimelineQuickLook",
-            dependencies: ["Yams"],
+            dependencies: ["TimelineCore"],
             path: "Sources/TimelineQuickLook",
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [
@@ -40,7 +51,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "TimelineThumbnail",
-            dependencies: ["Yams"],
+            dependencies: ["TimelineCore"],
             path: "Sources/TimelineThumbnail",
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [

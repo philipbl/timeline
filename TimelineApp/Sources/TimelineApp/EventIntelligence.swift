@@ -2,6 +2,7 @@ import Foundation
 
 #if canImport(FoundationModels)
 import FoundationModels
+import TimelineCore
 #endif
 
 /// Turns free text into an event. Uses Apple Intelligence (on-device

@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import TimelineCore
 
 /// timeline:// URL scheme, for Shortcuts, scripts, and other apps.
 ///

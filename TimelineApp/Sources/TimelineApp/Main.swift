@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import SwiftUI
+import TimelineCore
 
 @main
 enum Main {

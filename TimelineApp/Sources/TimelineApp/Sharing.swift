@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TimelineCore
 import UniformTypeIdentifiers
 
 /// A lazily-rendered PNG of a timeline, for ShareLink and drag-and-drop.

@@ -1,5 +1,6 @@
 import AppKit
 import PDFKit
+import TimelineCore
 import UniformTypeIdentifiers
 import Vision
 

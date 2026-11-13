@@ -1,4 +1,5 @@
 import SwiftUI
+import TimelineCore
 
 /// Popover content for creating or editing one event. A natural-language
 /// quick-add field sits on top (parser fills the fields); structured

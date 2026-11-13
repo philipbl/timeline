@@ -1,4 +1,5 @@
 import QuickLookUI
+import TimelineCore
 
 /// Quick Look preview for .timeline documents: renders the continuous
 /// (title-once) layout as vector content directly into the preview.

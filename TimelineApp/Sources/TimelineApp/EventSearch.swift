@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TimelineCore
 
 /// Drives keyboard navigation for the find panel. A local key monitor lets
 /// ↑/↓ move the selection and Return open it even while the text field has

@@ -1,4 +1,5 @@
 import SwiftUI
+import TimelineCore
 import UniformTypeIdentifiers
 
 extension UTType {

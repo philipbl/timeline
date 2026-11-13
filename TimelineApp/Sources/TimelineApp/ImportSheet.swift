@@ -1,4 +1,5 @@
 import SwiftUI
+import TimelineCore
 
 /// One image import: runs the pages through OCR + Gemma (or the basic
 /// parser) and collects rows for review as each page finishes.

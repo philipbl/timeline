@@ -3,12 +3,12 @@ import Yams
 
 /// Reads and writes the same YAML schema as the Python CLI, so documents
 /// stay interchangeable between the app and `timeline.py`.
-enum ConfigYAML {
-    enum ParseError: LocalizedError {
+package enum ConfigYAML {
+    package enum ParseError: LocalizedError {
         case notADictionary
         case badDate(String)
 
-        var errorDescription: String? {
+        package var errorDescription: String? {
             switch self {
             case .notADictionary:
                 return "The file is not a timeline configuration."
@@ -20,7 +20,7 @@ enum ConfigYAML {
 
     // MARK: - Loading
 
-    static func parse(_ text: String) throws -> TimelineConfig {
+    package static func parse(_ text: String) throws -> TimelineConfig {
         let loaded = try Yams.load(yaml: text)
         guard let root = loaded as? [String: Any] else {
             if loaded == nil { return TimelineConfig() }
@@ -91,7 +91,7 @@ enum ConfigYAML {
 
     // MARK: - Saving
 
-    static func serialize(_ config: TimelineConfig) -> String {
+    package static func serialize(_ config: TimelineConfig) -> String {
         var lines: [String] = []
 
         if !config.title.isEmpty {

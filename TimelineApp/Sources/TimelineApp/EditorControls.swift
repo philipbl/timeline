@@ -1,4 +1,5 @@
 import SwiftUI
+import TimelineCore
 
 /// Shared form controls used by the settings and event/holiday editors.
 

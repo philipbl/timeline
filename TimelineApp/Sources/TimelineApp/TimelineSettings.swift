@@ -1,4 +1,5 @@
 import SwiftUI
+import TimelineCore
 
 /// Popover content for document-level settings: title, date range,
 /// days-per-row, shading, and palette. Replaces the old sidebar's
