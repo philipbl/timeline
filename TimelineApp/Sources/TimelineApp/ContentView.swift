@@ -152,7 +152,12 @@ struct ContentView: View {
                 resetZoom: { withAnimation(.snappy) { zoom = 1 } },
                 newEventFromClipboard: pasteEventFromClipboard,
                 copyImage: copyImageToClipboard,
-                findEvent: { isSearching = true }))
+                // Finding starts something new: the open editor closes
+                // (keeping edits; a blank new event is discarded)
+                findEvent: {
+                    closeEditor()
+                    isSearching = true
+                }))
         .sheet(item: $importSession) { session in
             ImportSheet(
                 session: session,
