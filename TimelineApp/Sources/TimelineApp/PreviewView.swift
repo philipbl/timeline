@@ -181,6 +181,7 @@ struct PreviewView: View {
                     minWidth: geo.size.width, minHeight: geo.size.height,
                     alignment: .top)
             }
+            .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])  // no wobble when it fits (100%)
             .onChange(of: scrollTarget) {
                 guard let id = scrollTarget else { return }
                 withAnimation { proxy.scrollTo(id, anchor: .center) }

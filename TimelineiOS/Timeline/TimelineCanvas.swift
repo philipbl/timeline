@@ -167,6 +167,7 @@ struct TimelineCanvas<Editor: View>: View {
                         alignment: .top)
             }
             .scrollPosition($position)
+            .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])  // no wobble when it fits (100%)
             // Center the event, within the content. (A point, not
             // ScrollViewReader: its scrollTo centered the whole canvas.)
             .onChange(of: scrollTarget) {
