@@ -26,19 +26,27 @@ mention it are historical.
   release branch.
 - iPad app in progress on `feature/shared-core` (iPhone later; unreleased,
   version 0.1, bundle ID `com.philipbl.timeline.ios`). Works: document
-  browser (Files / On My iPad › Timeline), the canvas (tiled vector drawing,
-  pinch zoom 25–300%, light/dark), tap an event to edit in a popover, tap an
-  empty day to add, + with quick add, timeline settings, undo/redo buttons,
+  browser (Files / On My iPad › Timeline), the canvas (vector drawing of
+  the visible part, pinch zoom 25–300% saved per document, light/dark), tap
+  an event to edit in a popover, tap an empty day to add, + with quick add
+  (long-press + to paste an event), timeline settings, undo/redo buttons,
   press-and-hold then drag to move an event or resize a bar end (one undo
-  step; a plain drag scrolls). Not built yet: export/share/print, find, image
-  import (Gemma left out: the pinned llama.cpp build has no Simulator slice
-  and the model is 5 GB), text/.ics drops, deep links, Quick Look
-  thumbnails on iOS, auto-scroll while dragging near an edge, finger-sized
-  hit slop (bar ends use the Mac's 8pt handles, scaled by zoom). Rough edge: custom-holiday rows in the settings popover
-  render centered with blue dates on iOS (DisclosureGroup label styling).
+  step; a plain drag scrolls), share PDF/image, print, copy image, drop
+  text or calendar events on the canvas, Find Event (toolbar search),
+  hardware-keyboard shortcuts (`Commands.swift`), app settings in the
+  Settings app (`Settings.bundle`), thumbnails in Files, VoiceOver (one
+  element per event). Not built yet: image import (Gemma left out: the
+  pinned llama.cpp build has no Simulator slice and the model is 5 GB),
+  `timeline://` links (iOS can't open a document in a DocumentGroup from
+  code, and the sandbox limits paths to the app's folder — App Intents
+  would be the way), auto-scroll while dragging near an edge, finger-sized
+  hit slop (bar ends use the Mac's 8pt handles, scaled by zoom). iCloud:
+  documents in iCloud Drive work through the document browser; not yet
+  tried on a device.
 - Deferred ideas (discussed, not built): drag across empty days to create a
   range event; a hover cue showing which day a click would add.
-- Known gaps: no VoiceOver (the canvas is one flat bitmap — biggest gap); no
+- Known gaps: no VoiceOver on the Mac canvas (one flat drawing — biggest
+  gap; the iPad's per-event elements from `eventLayouts()` would carry over); no
   `.ics` export; no canvas keyboard navigation or multi-select; no
   `LSApplicationCategoryType` in `Info.plist`.
 
@@ -92,16 +100,20 @@ bare tap can miss. Drop a test document into the app's folder with
 Three layers:
 
 - `Sources/TimelineCore` (library: `TimelineRenderer`, `Models`, `ConfigYAML`,
-  `USHolidays`, `EventParser`): no AppKit or SwiftUI; used by the Mac app,
+  `USHolidays`, `EventParser`, `Exporter`): no AppKit or SwiftUI; used by the Mac app,
   both Quick Look extensions and the iPad app.
 - `Sources/TimelineUI` (library: `TimelineDocument`, `EventEditor`,
-  `EditorControls`, `TimelineSettings`, `EventIntelligence`): SwiftUI shared
+  `EditorControls`, `TimelineSettings`, `EventIntelligence`, `Sharing`,
+  `EventDrop`): SwiftUI shared
   by the Mac and iPad apps. Platform differences are `#if os(macOS)` inside
   these files (iOS: native switches, regular-size controls, 360pt popovers).
 - `Sources/TimelineApp` (the Mac app) and `TimelineiOS/Timeline` (the iPad
   app: `TimelineiOSApp`, `DocumentView` — toolbar and editor state mirroring
-  `ContentView`'s — and `TimelineCanvas` — SwiftUI scroll view, taps and pinch
-  over a `CATiledLayer` view that draws the renderer).
+  `ContentView`'s — `TimelineCanvas` — a transparent SwiftUI scroll view
+  taking taps, pinch and drops over a view behind it that draws the visible
+  part of the canvas — `Commands`, and `Settings.bundle`; plus a
+  `TimelineThumbnail` extension target compiling the Mac's
+  `ThumbnailProvider.swift`).
 
 Anything used across modules is `public` (the iPad project is outside the
 package, so `package` access can't reach it). Structs the apps create need an
@@ -200,6 +212,19 @@ the YAML/MCP round-trip tests in `SelfTests`.
   CoreAnimation hold ~3 copies, which reached 430–770 MB for a year-long
   timeline. `drawPage` skips rows outside the clip so tile redraws stay
   cheap. Measure with `footprint <pid>`.
+- iPad canvas drawing: not a `CATiledLayer` inside the scroll view — it
+  draws tiles on a background thread whose Core Animation commits can lay
+  out UIKit windows off the main thread (crashed when the keyboard
+  animated). A plain view behind the scroll view draws the visible rect
+  from `onScrollGeometryChange`'s offset (~2 ms a frame).
+- iPad scroll-to: `ScrollViewReader.scrollTo` in the 2-axis scroll view
+  centered the whole canvas (it centers the ForEach element's frame, which
+  `.position` stretches); `ScrollPosition.scrollTo(point:)` with a computed,
+  clamped center works. Scroll after the search keyboard has gone: its
+  inset changing resets the offset.
+- iPadOS refuses programmatic `UIPasteboard` reads from a button; pasting
+  an event uses `PasteButton`. The Simulator has no VoiceOver, and SwiftUI
+  builds no accessibility tree without it — check VoiceOver on a device.
 - iPad canvas: SwiftUI's `LongPressGesture().sequenced(before: DragGesture())`
   on ScrollView content stops the ScrollView scrolling at all, even as a
   `simultaneousGesture` (iPadOS 27). The hold-to-drag is a UIKit
