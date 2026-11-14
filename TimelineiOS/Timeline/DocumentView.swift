@@ -78,6 +78,7 @@ struct DocumentView: View {
         .searchable(
             text: $searchQuery, isPresented: $isSearching, placement: .toolbar,
             prompt: "Find Event")
+        .minimizedSearch()
         .searchSuggestions {
             ForEach(TimelineEvent.matching(searchQuery, in: document.config.events)) { event in
                 // One line: suggestions don't show a second line
@@ -311,5 +312,20 @@ struct DocumentView: View {
         editingEventID = nil
         isNew = false
         fromButton = false
+    }
+}
+
+private extension View {
+    /// Find sits behind a magnifying glass until tapped (iPadOS 26+).
+    @ViewBuilder func minimizedSearch() -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            searchToolbarBehavior(.minimize)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
     }
 }
