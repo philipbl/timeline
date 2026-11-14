@@ -94,6 +94,32 @@ struct TimelineCanvas<Editor: View>: View {
                             onTapDay(day)
                         }
                     }
+                    // VoiceOver: the drawing is one flat view, so each event
+                    // gets an element of its own, in time order; activating
+                    // one opens its editor, as a tap does
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(config.title.isEmpty ? "Timeline" : config.title)
+                    .accessibilityChildren {
+                        let events = Dictionary(
+                            config.events.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                        ForEach(renderer.eventLayouts(), id: \.id) { layout in
+                            if let event = events[layout.id] {
+                                // Accessibility before .position, which
+                                // would stretch the element to the canvas
+                                Rectangle()
+                                    .frame(
+                                        width: layout.frame.width * scale,
+                                        height: layout.frame.height * scale)
+                                    .accessibilityLabel(event.name)
+                                    .accessibilityValue(event.spokenDetails)
+                                    .accessibilityAddTraits(.isButton)
+                                    .accessibilityAction { onTapEvent(event.id) }
+                                    .position(
+                                        x: layout.frame.midX * scale,
+                                        y: (canvas.height - layout.frame.midY) * scale)
+                            }
+                        }
+                    }
                     .popover(
                         isPresented: $editorPresented,
                         attachmentAnchor: .rect(.rect(

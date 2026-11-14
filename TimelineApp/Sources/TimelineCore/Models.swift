@@ -124,6 +124,17 @@ public struct TimelineEvent: Identifiable, Equatable {
             $0.name.lowercased().contains(q) || $0.notes.lowercased().contains(q)
         }
     }
+
+    /// Dates, flags and notes, for VoiceOver to read after the name.
+    public var spokenDetails: String {
+        let spoken = { (day: Day) in day.localDate.formatted(.dateTime.month(.wide).day()) }
+        var parts = [end.map { "\(spoken(start)) to \(spoken($0))" } ?? spoken(start)]
+        if done { parts.append("done") }
+        if important { parts.append("important") }
+        if tentative { parts.append("tentative") }
+        if !notes.isEmpty { parts.append(notes) }
+        return parts.joined(separator: ", ")
+    }
 }
 
 public struct CustomHoliday: Identifiable, Equatable {

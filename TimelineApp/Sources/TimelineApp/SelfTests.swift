@@ -505,6 +505,15 @@ enum SelfTests {
             expect(TimelineEvent.matching("FORMS", in: [a, b]).map(\.name) == ["Dentist"])
             expect(TimelineEvent.matching("  ", in: [a, b]).isEmpty)
         }
+        test("spokenDetailsListDatesFlagsAndNotes") {
+            var trip = span("Trip", "2026-06-25", "2026-07-03")
+            trip.important = true
+            trip.notes = "pack light"
+            let parts = trip.spokenDetails.components(separatedBy: ", ")
+            expect(parts.count == 3 && parts[0].contains(" to "))
+            expect(parts.dropFirst() == ["important", "pack light"])
+            expect(!point("Dentist", "2026-06-10").spokenDetails.contains(","))
+        }
         test("eventLayoutsCoverMarkersInTimeOrder") {
             let bar = span("Trip", "2026-06-25", "2026-07-03")  // spans two rows
             let dot = point("Dentist", "2026-06-10")
