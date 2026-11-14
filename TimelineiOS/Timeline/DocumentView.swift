@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 // blank are discarded on close); move it into TimelineUI if it grows.
 struct DocumentView: View {
     @ObservedObject var document: TimelineDocument
+    let fileURL: URL?
     @Environment(\.undoManager) private var undoManager
     @Environment(\.colorScheme) private var colorScheme
 
@@ -23,6 +24,14 @@ struct DocumentView: View {
     @State private var scrollTarget: UUID?
     /// The config before the drag in progress, for its single undo step.
     @State private var dragOriginalConfig: TimelineConfig?
+    /// Saved per document, as on the Mac.
+    @State private var zoom: CGFloat
+
+    init(document: TimelineDocument, fileURL: URL?) {
+        _document = ObservedObject(wrappedValue: document)
+        self.fileURL = fileURL
+        _zoom = State(initialValue: Self.savedZoom(for: fileURL))
+    }
 
     var body: some View {
         TimelineCanvas(
@@ -41,8 +50,28 @@ struct DocumentView: View {
             onMoveEvent: moveEvent,
             onDropText: createEvent(fromText:droppedOn:),
             scrollTarget: $scrollTarget,
+            zoom: $zoom,
             editor: { editor(quickAdd: false) }
         )
+        .onChange(of: zoom) {
+            if let key = Self.zoomKey(for: fileURL) {
+                UserDefaults.standard.set(Double(zoom), forKey: key)
+            }
+        }
+        .focusedSceneValue(\.documentActions, DocumentActions(
+            newEvent: startNewEvent,
+            find: { isSearching = true },
+            printTimeline: printTimeline,
+            copyImage: copyImage,
+            zoom: { change in
+                withAnimation(.snappy) {
+                    switch change {
+                    case .zoomIn: zoom = min(zoom * 1.25, 3)
+                    case .zoomOut: zoom = max(zoom / 1.25, 0.25)
+                    case .actualSize: zoom = 1
+                    }
+                }
+            }))
         .searchable(
             text: $searchQuery, isPresented: $isSearching, placement: .toolbar,
             prompt: "Find Event")
@@ -143,6 +172,15 @@ struct DocumentView: View {
                     ?? TimelineRenderer.predictedColorHex(
                         for: document.config, start: binding.wrappedValue.start))
         }
+    }
+
+    private static func zoomKey(for url: URL?) -> String? {
+        url.map { "zoom:\($0.path)" }
+    }
+
+    private static func savedZoom(for url: URL?) -> CGFloat {
+        let saved = zoomKey(for: url).map { UserDefaults.standard.double(forKey: $0) } ?? 0
+        return saved > 0 ? saved : 1
     }
 
     private var title: String {

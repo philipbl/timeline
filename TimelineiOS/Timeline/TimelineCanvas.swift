@@ -22,10 +22,10 @@ struct TimelineCanvas<Editor: View>: View {
     let onDropText: (String, Day) -> Void
     /// Set to an event to scroll it into view; reset once handled.
     @Binding var scrollTarget: UUID?
+    @Binding var zoom: CGFloat
     @ViewBuilder let editor: () -> Editor
 
     @Environment(\.colorScheme) private var colorScheme
-    @State private var zoom: CGFloat = 1
     @State private var gestureBaseZoom: CGFloat?
     @State private var dragTarget:
         (id: UUID, part: TimelineRenderer.EventHitPart, anchorDay: Day)?

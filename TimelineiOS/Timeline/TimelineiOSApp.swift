@@ -5,7 +5,8 @@ import TimelineUI
 struct TimelineiOSApp: App {
     var body: some Scene {
         DocumentGroup(newDocument: { TimelineDocument() }) { file in
-            DocumentView(document: file.document)
+            DocumentView(document: file.document, fileURL: file.fileURL)
         }
+        .commands { DocumentCommands() }
     }
 }
