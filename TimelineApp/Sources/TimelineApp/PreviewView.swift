@@ -141,16 +141,25 @@ struct PreviewView: View {
                             // place when switching events instead of flashing.
                             // Invisible per-event anchors so the scroll view
                             // can bring a found (off-screen) event into view.
-                            .overlay {
-                                ForEach(
-                                    eventAnchorPoints(scale: scale, canvas: canvas),
-                                    id: \.id
-                                ) { anchor in
-                                    Color.clear
-                                        .frame(width: 1, height: 1)
-                                        .position(anchor.point)
-                                        .id(anchor.id)
+                            // scrollTo centers each ForEach element's own
+                            // frame, so the element must be the 1-point
+                            // anchor: .position made it canvas-sized and
+                            // every find scrolled to the canvas's middle.
+                            .overlay(alignment: .topLeading) {
+                                ZStack(alignment: .topLeading) {
+                                    Color.clear  // canvas-sized: guides measure from its corner
+                                    ForEach(
+                                        eventAnchorPoints(scale: scale, canvas: canvas),
+                                        id: \.id
+                                    ) { anchor in
+                                        Color.clear
+                                            .frame(width: 1, height: 1)
+                                            .id(anchor.id)
+                                            .alignmentGuide(.leading) { _ in -anchor.point.x }
+                                            .alignmentGuide(.top) { _ in -anchor.point.y }
+                                    }
                                 }
+                                .allowsHitTesting(false)
                             }
                             .overlay {
                                 EditorPopover(
