@@ -60,7 +60,10 @@ struct DocumentView: View {
         }
         .focusedSceneValue(\.documentActions, DocumentActions(
             newEvent: startNewEvent,
-            find: { isSearching = true },
+            find: {
+                closeEditor()  // as on the Mac
+                isSearching = true
+            },
             printTimeline: printTimeline,
             copyImage: copyImage,
             zoom: { change in
