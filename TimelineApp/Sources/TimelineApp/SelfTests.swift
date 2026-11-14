@@ -505,6 +505,13 @@ enum SelfTests {
             expect(TimelineEvent.matching("FORMS", in: [a, b]).map(\.name) == ["Dentist"])
             expect(TimelineEvent.matching("  ", in: [a, b]).isEmpty)
         }
+        test("newTimelineIsThreeWeeksFromTodayInOneRow") {
+            let starter = TimelineConfig.starter()
+            expect(starter.timelineStart == .today())
+            expect(starter.timelineStart.map { $0.days(until: starter.timelineEnd!) } == 20)
+            let rows = TimelineRenderer(config: starter, layout: .continuous).rows
+            expect(rows.count == 1 && rows[0].numDays == 21)
+        }
         test("spokenDetailsListDatesFlagsAndNotes") {
             var trip = span("Trip", "2026-06-25", "2026-07-03")
             trip.important = true

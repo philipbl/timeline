@@ -240,7 +240,10 @@ public struct TimelineConfig: Equatable {
     public static func starter() -> TimelineConfig {
         var config = TimelineConfig()
         config.title = "Timeline"
+        // Three weeks from today: 21 days, one full row
         config.timelineStart = .today()
+        config.timelineEnd = Day.today().shifted(days: 20)
+        config.daysPerRow = 21
         config.events = [
             TimelineEvent(name: "First Event", start: Day.today().shifted(days: 3)),
             TimelineEvent(
