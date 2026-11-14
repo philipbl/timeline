@@ -32,7 +32,9 @@ mention it are historical.
   (long-press + to paste an event), timeline settings, undo/redo buttons,
   press-and-hold then drag to move an event or resize a bar end (one undo
   step; a plain drag scrolls), share PDF/image, print, copy image, drop
-  text or calendar events on the canvas, Find Event (toolbar search),
+  text or calendar events on the canvas, Find Event (behind a magnifying
+  glass), a glow/knob showing what a hold picked up, a colorful browser
+  screen,
   hardware-keyboard shortcuts (`Commands.swift`), app settings in the
   Settings app (`Settings.bundle`), thumbnails in Files, VoiceOver (one
   element per event). Not built yet: image import (Gemma left out: the
@@ -222,6 +224,13 @@ the YAML/MCP round-trip tests in `SelfTests`.
   `.position` stretches); `ScrollPosition.scrollTo(point:)` with a computed,
   clamped center works. Scroll after the search keyboard has gone: its
   inset changing resets the offset.
+- iPad popovers: focus set in `onAppear` is dropped on a device while the
+  popover animates in (the Simulator keeps it, so it looks fine there);
+  `EventEditor` waits ~0.4 s on iOS. A plain write to an open document's
+  file isn't picked up on iPad (only coordinated writes, as iCloud makes,
+  might be) — no file watcher there yet.
+- The document browser screen is a `DocumentGroupLaunchScene`; the system
+  picks its title color (a foreground style on the title is ignored).
 - iPadOS refuses programmatic `UIPasteboard` reads from a button; pasting
   an event uses `PasteButton`. The Simulator has no VoiceOver, and SwiftUI
   builds no accessibility tree without it — check VoiceOver on a device.
