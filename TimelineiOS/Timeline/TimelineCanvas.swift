@@ -94,6 +94,27 @@ struct TimelineCanvas<Editor: View>: View {
                             onTapDay(day)
                         }
                     }
+                    // Held long enough to drag: highlight what moves — a glow
+                    // on the dot or bar, or a knob on the grabbed bar end
+                    .overlay {
+                        if let target = dragTarget {
+                            ForEach(
+                                Array(renderer.pickUpShapes(for: target.id, part: target.part)
+                                    .enumerated()),
+                                id: \.offset
+                            ) { _, shape in
+                                PickUpMark(isEnd: target.part != .whole)
+                                    .frame(
+                                        width: max(shape.width * scale, 18),
+                                        height: max(shape.height * scale, 18))
+                                    .position(
+                                        x: shape.midX * scale,
+                                        y: (canvas.height - shape.midY) * scale)
+                            }
+                            .transition(.scale(scale: 0.5).combined(with: .opacity))
+                            .allowsHitTesting(false)
+                        }
+                    }
                     // VoiceOver: the drawing is one flat view, so each event
                     // gets an element of its own, in time order; activating
                     // one opens its editor, as a tap does
@@ -184,7 +205,9 @@ struct TimelineCanvas<Editor: View>: View {
         switch state {
         case .began:
             guard let hit = renderer.eventHit(at: point) else { return }
-            dragTarget = (hit.id, hit.part, renderer.day(at: point))
+            withAnimation(.spring(duration: 0.25, bounce: 0.4)) {
+                dragTarget = (hit.id, hit.part, renderer.day(at: point))
+            }
             dragDelta = 0
         case .changed:
             guard let target = dragTarget else { return }
@@ -193,7 +216,7 @@ struct TimelineCanvas<Editor: View>: View {
         case .ended, .cancelled, .failed:
             guard let target = dragTarget else { return }
             onMoveEvent(target.id, target.part, dragDelta, true)
-            dragTarget = nil
+            withAnimation(.easeOut(duration: 0.15)) { dragTarget = nil }
             dragDelta = 0
         default:
             break
@@ -209,6 +232,27 @@ struct TimelineCanvas<Editor: View>: View {
         return CGRect(
             x: r.minX * scale, y: (canvasHeight - r.maxY) * scale,
             width: 1, height: max(r.height * scale, 1))
+    }
+}
+
+/// The picked-up highlight: a glowing outline around a dot or bar, or a
+/// round knob on a bar end being resized.
+private struct PickUpMark: View {
+    let isEnd: Bool
+
+    var body: some View {
+        if isEnd {
+            Circle()
+                .fill(.white)
+                .overlay(Circle().strokeBorder(Color.accentColor, lineWidth: 3))
+                .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+        } else {
+            Capsule()
+                .fill(Color.accentColor.opacity(0.18))
+                .overlay(Capsule().strokeBorder(Color.accentColor, lineWidth: 2.5))
+                .shadow(color: Color.accentColor.opacity(0.5), radius: 6)
+                .padding(-3)
+        }
     }
 }
 

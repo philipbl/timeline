@@ -514,6 +514,21 @@ enum SelfTests {
             expect(parts.dropFirst() == ["important", "pack light"])
             expect(!point("Dentist", "2026-06-10").spokenDetails.contains(","))
         }
+        test("pickUpShapesCoverTheGrabbedPart") {
+            let bar = span("Trip", "2026-06-25", "2026-07-03")  // spans two rows
+            let dot = point("Dentist", "2026-06-10")
+            let config = makeConfig(end: "2026-07-07", events: [bar, dot])
+            let r = TimelineRenderer(config: config, layout: .continuous)
+            let dotShapes = r.pickUpShapes(for: dot.id, part: .whole)
+            let marker = r.eventLayouts().first { $0.id == dot.id }!.marker
+            expect(dotShapes.count == 1 && dotShapes[0].contains(marker))
+            expect(r.pickUpShapes(for: bar.id, part: .whole).count == 2)  // a segment per row
+            let start = r.pickUpShapes(for: bar.id, part: .start)
+            let end = r.pickUpShapes(for: bar.id, part: .end)
+            expect(start.count == 1 && end.count == 1)
+            expect(start[0].minY > end[0].minY)  // first row is higher (bottom-left origin)
+            expect(start[0].width == 14 && end[0].width == 14)
+        }
         test("eventLayoutsCoverMarkersInTimeOrder") {
             let bar = span("Trip", "2026-06-25", "2026-07-03")  // spans two rows
             let dot = point("Dentist", "2026-06-10")

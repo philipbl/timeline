@@ -778,6 +778,37 @@ public struct TimelineRenderer {
             width: 0, height: eventBaseOffset + labelFontSize * 0.8 + 6)
     }
 
+    /// What to highlight while an event is held for dragging, on every row
+    /// it's drawn on: the dot or bar for a move, only the grabbed end for a
+    /// resize. Canvas coordinates.
+    public func pickUpShapes(for id: UUID, part: EventHitPart) -> [CGRect] {
+        var shapes: [CGRect] = []
+        for row in rows {
+            for p in layoutEvents(forRow: row.startDay, numDays: row.numDays)
+            where p.event.id == id {
+                let y = row.baselineY
+                guard p.isRange else {
+                    let r = dotRadius + 4
+                    shapes.append(CGRect(x: p.markerX - r, y: y - r, width: 2 * r, height: 2 * r))
+                    continue
+                }
+                let barY = y + p.lineYOffset
+                switch part {
+                case .whole:
+                    let left = min(p.startX, p.endX)
+                    shapes.append(CGRect(
+                        x: left - 4, y: barY - 7, width: abs(p.endX - p.startX) + 8, height: 14))
+                case .start where !p.continuesLeft, .end where !p.continuesRight:
+                    let x = part == .start ? p.startX : p.endX
+                    shapes.append(CGRect(x: x - 7, y: barY - 7, width: 14, height: 14))
+                default:
+                    break
+                }
+            }
+        }
+        return shapes
+    }
+
     /// Where a drawn event sits, in canvas coordinates.
     public struct EventLayout {
         public let id: UUID
