@@ -778,6 +778,47 @@ public struct TimelineRenderer {
             width: 0, height: eventBaseOffset + labelFontSize * 0.8 + 6)
     }
 
+    /// Where a drawn event sits, in canvas coordinates.
+    public struct EventLayout {
+        public let id: UUID
+        /// The dot, or the bar's label stem, on the axis.
+        public let marker: CGPoint
+        /// Covers the dot or bar and the label.
+        public let frame: CGRect
+    }
+
+    /// Every drawn event's position, in time order (an event spanning rows
+    /// appears once, on its first row). For scroll-to and accessibility.
+    public func eventLayouts() -> [EventLayout] {
+        var result: [EventLayout] = []
+        var seen = Set<UUID>()
+        for row in rows {
+            for p in layoutEvents(forRow: row.startDay, numDays: row.numDays)
+            where seen.insert(p.event.id).inserted {
+                let y = row.baselineY
+                var frame = p.isRange
+                    ? CGRect(
+                        x: min(p.startX, p.endX), y: y + p.lineYOffset - 7,
+                        width: abs(p.endX - p.startX), height: 14)
+                    : CGRect(
+                        x: p.markerX - dotRadius, y: y - dotRadius,
+                        width: dotRadius * 2, height: dotRadius * 2)
+                if let labelX = p.labelX, let labelY = p.labelY {
+                    frame = frame.union(CGRect(
+                        x: labelX, y: y + labelY - 3,
+                        width: p.textWidth, height: labelTextHeight + 4))
+                }
+                result.append(EventLayout(
+                    id: p.event.id, marker: CGPoint(x: p.markerX, y: y), frame: frame))
+            }
+        }
+        return result.sorted { a, b in
+            let ea = sortedEvents.firstIndex { $0.id == a.id } ?? 0
+            let eb = sortedEvents.firstIndex { $0.id == b.id } ?? 0
+            return ea < eb
+        }
+    }
+
     // MARK: - Drawing
 
     /// Draw one page (paged) or the whole canvas (continuous, page 0)

@@ -59,13 +59,7 @@ struct EventSearchPanel: View {
     @StateObject private var controller = SearchController()
     @FocusState private var focused: Bool
 
-    private var matches: [TimelineEvent] {
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !q.isEmpty else { return [] }
-        return events.filter {
-            $0.name.lowercased().contains(q) || $0.notes.lowercased().contains(q)
-        }
-    }
+    private var matches: [TimelineEvent] { TimelineEvent.matching(query, in: events) }
 
     var body: some View {
         VStack(spacing: 0) {

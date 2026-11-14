@@ -497,6 +497,26 @@ enum SelfTests {
             expect(week.fullRowWidth
                 == TimelineRenderer(config: config, layout: .continuous).canvasSize.width)
         }
+        test("eventSearchMatchesNameAndNotes") {
+            var a = point("Dentist", "2026-06-10")
+            a.notes = "bring forms"
+            let b = point("Lunch", "2026-06-11")
+            expect(TimelineEvent.matching("dent", in: [a, b]).map(\.name) == ["Dentist"])
+            expect(TimelineEvent.matching("FORMS", in: [a, b]).map(\.name) == ["Dentist"])
+            expect(TimelineEvent.matching("  ", in: [a, b]).isEmpty)
+        }
+        test("eventLayoutsCoverMarkersInTimeOrder") {
+            let bar = span("Trip", "2026-06-25", "2026-07-03")  // spans two rows
+            let dot = point("Dentist", "2026-06-10")
+            let unnamed = point("", "2026-06-12")
+            let config = makeConfig(end: "2026-07-07", events: [bar, dot, unnamed])
+            let layouts = TimelineRenderer(config: config, layout: .continuous).eventLayouts()
+            expect(layouts.map(\.id) == [dot.id, bar.id])  // unnamed isn't drawn
+            for layout in layouts {
+                expect(layout.frame.insetBy(dx: -1, dy: -1).contains(layout.marker))
+                expect(layout.frame.height > 14)  // marker plus label
+            }
+        }
         test("editorAnchorAtMarkerAndForUnnamed") {
             let named = point("A", "2026-06-10")
             let unnamed = point("", "2026-07-02")  // not drawn, not laid out

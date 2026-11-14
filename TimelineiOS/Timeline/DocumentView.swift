@@ -18,6 +18,9 @@ struct DocumentView: View {
     /// Added with +: edited in a popover on the button, with quick add.
     @State private var fromButton = false
     @State private var showSettings = false
+    @State private var searchQuery = ""
+    @State private var isSearching = false
+    @State private var scrollTarget: UUID?
     /// The config before the drag in progress, for its single undo step.
     @State private var dragOriginalConfig: TimelineConfig?
 
@@ -37,8 +40,23 @@ struct DocumentView: View {
             },
             onMoveEvent: moveEvent,
             onDropText: createEvent(fromText:droppedOn:),
+            scrollTarget: $scrollTarget,
             editor: { editor(quickAdd: false) }
         )
+        .searchable(
+            text: $searchQuery, isPresented: $isSearching, placement: .toolbar,
+            prompt: "Find Event")
+        .searchSuggestions {
+            ForEach(TimelineEvent.matching(searchQuery, in: document.config.events)) { event in
+                // One line: suggestions don't show a second line
+                Button { openEvent(event.id) } label: {
+                    Text(event.name.isEmpty ? "(untitled)" : event.name)
+                        + Text("   " + (event.end.map { "\(event.start.shortLabel) – \($0.shortLabel)" }
+                            ?? event.start.shortLabel))
+                            .foregroundStyle(.secondary)
+                }
+            }
+        }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 // Re-read on every edit: each one changes the config
@@ -190,6 +208,19 @@ struct DocumentView: View {
             dragOriginalConfig = nil
         } else if document.config != shifted {
             document.config = shifted
+        }
+    }
+
+    /// A found event: scroll it into view, then open its editor (the
+    /// popover can't anchor to an off-screen event). Waits for the keyboard
+    /// to go: its inset changing after the scroll resets it.
+    private func openEvent(_ id: UUID) {
+        isSearching = false
+        searchQuery = ""
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            closeEditor()
+            scrollTarget = id
+            DispatchQueue.main.async { editingEventID = id }
         }
     }
 

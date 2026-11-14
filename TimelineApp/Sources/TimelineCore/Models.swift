@@ -114,6 +114,16 @@ public struct TimelineEvent: Identifiable, Equatable {
 
     public var isRange: Bool { end != nil }
     public var effectiveEnd: Day { end ?? start }
+
+    /// Events whose name or notes contain `query`, ignoring case; none for
+    /// an empty query. Backs find on both the Mac and iPad.
+    public static func matching(_ query: String, in events: [TimelineEvent]) -> [TimelineEvent] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return [] }
+        return events.filter {
+            $0.name.lowercased().contains(q) || $0.notes.lowercased().contains(q)
+        }
+    }
 }
 
 public struct CustomHoliday: Identifiable, Equatable {

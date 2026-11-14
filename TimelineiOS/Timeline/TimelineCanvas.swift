@@ -20,6 +20,8 @@ struct TimelineCanvas<Editor: View>: View {
     /// Text or a calendar event dropped on the canvas, with the day under
     /// the drop point.
     let onDropText: (String, Day) -> Void
+    /// Set to an event to scroll it into view; reset once handled.
+    @Binding var scrollTarget: UUID?
     @ViewBuilder let editor: () -> Editor
 
     @Environment(\.colorScheme) private var colorScheme
@@ -29,6 +31,8 @@ struct TimelineCanvas<Editor: View>: View {
         (id: UUID, part: TimelineRenderer.EventHitPart, anchorDay: Day)?
     @State private var dragDelta = 0
     @State private var dropTargeted = false
+    @State private var viewport = ViewportHandle()
+    @State private var position = ScrollPosition()
 
     var body: some View {
         let dark = colorScheme == .dark
@@ -41,12 +45,15 @@ struct TimelineCanvas<Editor: View>: View {
             let displayWidth =
                 canvas.width * max(geo.size.width - 48, 200) * zoom / renderer.fullRowWidth
             let scale = displayWidth / canvas.width
+            // The canvas's top-left in the scroll content (centered when
+            // narrower than the view, plus the 24pt padding)
+            let canvasOrigin = CGPoint(
+                x: max(0, (geo.size.width - displayWidth - 48) / 2) + 24, y: 24)
 
             ScrollView([.horizontal, .vertical]) {
                 Color.clear
                     .frame(width: displayWidth, height: canvas.height * scale)
                     .contentShape(Rectangle())
-                    .background(TiledCanvas(config: config, dark: dark))
                     .gesture(HoldToDrag { state, location in
                         handleHold(
                             state, at: location, renderer, scale: scale,
@@ -97,6 +104,35 @@ struct TimelineCanvas<Editor: View>: View {
                         minWidth: geo.size.width, minHeight: geo.size.height,
                         alignment: .top)
             }
+            .scrollPosition($position)
+            // Center the event, within the content. (A point, not
+            // ScrollViewReader: its scrollTo centered the whole canvas.)
+            .onChange(of: scrollTarget) {
+                guard let id = scrollTarget else { return }
+                scrollTarget = nil
+                guard let marker = renderer.eventLayouts().first(where: { $0.id == id })?.marker
+                else { return }
+                let content = CGSize(
+                    width: max(geo.size.width, displayWidth + 48),
+                    height: max(geo.size.height, canvas.height * scale + 48))
+                let x = canvasOrigin.x + marker.x * scale - geo.size.width / 2
+                let y = canvasOrigin.y + (canvas.height - marker.y) * scale - geo.size.height / 2
+                position.scrollTo(point: CGPoint(
+                    x: min(max(x, 0), content.width - geo.size.width),
+                    y: min(max(y, 0), content.height - geo.size.height)))
+            }
+            // The drawing sits behind the scroll view and follows it; the
+            // content above is transparent and takes the gestures
+            .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: {
+                _, offset in viewport.scroll(to: offset)
+            }
+            // Under the toolbar too, like the scroll view itself, whose
+            // content offset counts from there
+            .background(
+                ViewportCanvas(
+                    handle: viewport, config: config, dark: dark, scale: scale,
+                    canvasOrigin: canvasOrigin)
+                .ignoresSafeArea())
         }
         .background(Color(hex: dark ? "#1B1B20" : "#FAFAFC"))
         .simultaneousGesture(
@@ -169,85 +205,82 @@ private struct HoldToDrag: UIGestureRecognizerRepresentable {
     }
 }
 
-/// Draws the renderer's vectors into a CATiledLayer, so only the tiles on
-/// screen are rasterized and memory tracks the screen, not the canvas (a
-/// whole-canvas bitmap reached hundreds of MB on the Mac).
-private struct TiledCanvas: UIViewRepresentable {
+/// Draws the visible part of the canvas into a view the size of the
+/// viewport, behind the scroll view, on the main thread. Memory follows the
+/// screen, not the canvas. (A CATiledLayer inside the scroll view rendered
+/// tiles on a background thread whose Core Animation commits could lay out
+/// UIKit windows off the main thread, crashing when the keyboard was
+/// mid-animation.)
+private struct ViewportCanvas: UIViewRepresentable {
+    let handle: ViewportHandle
     let config: TimelineConfig
     let dark: Bool
+    let scale: CGFloat
+    /// The canvas's top-left corner in scroll-content coordinates.
+    let canvasOrigin: CGPoint
 
-    func makeUIView(context: Context) -> TiledView { TiledView() }
+    func makeUIView(context: Context) -> ViewportView {
+        let view = ViewportView()
+        handle.view = view
+        return view
+    }
 
-    func updateUIView(_ view: TiledView, context: Context) {
+    func updateUIView(_ view: ViewportView, context: Context) {
         view.show(config: config, dark: dark)
+        view.scale = scale
+        view.canvasOrigin = canvasOrigin
+        view.setNeedsDisplay()
+    }
+}
+
+/// Passes scroll offsets straight to the drawing view. Not observed by
+/// SwiftUI, so scrolling doesn't re-run the canvas body (which rebuilds the
+/// renderer's layout).
+private final class ViewportHandle {
+    weak var view: ViewportView?
+
+    func scroll(to offset: CGPoint) {
+        view?.offset = offset
+        view?.setNeedsDisplay()
+    }
+}
+
+private final class ViewportView: UIView {
+    var offset: CGPoint = .zero
+    var scale: CGFloat = 1
+    var canvasOrigin: CGPoint = .zero
+    private var renderer: TimelineRenderer?
+    private var background = TimelineRenderer.cg("#FAFAFC")
+    private var shown: (config: TimelineConfig, dark: Bool)?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false  // SwiftUI takes the taps
+        contentMode = .redraw
     }
 
-    final class TiledView: UIView {
-        override class var layerClass: AnyClass { NoFadeTiledLayer.self }
+    required init?(coder: NSCoder) { fatalError() }
 
-        // CATiledLayer draws tiles on background threads: what they read
-        // sits behind the lock.
-        private let lock = NSLock()
-        private var renderer: TimelineRenderer?
-        private var background: CGColor?
-        private var size: CGSize = .zero
-
-        private var shown: (config: TimelineConfig, dark: Bool)?
-
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            isUserInteractionEnabled = false  // SwiftUI takes the taps
-            (layer as? CATiledLayer)?.tileSize = CGSize(width: 512, height: 512)
-        }
-
-        required init?(coder: NSCoder) { fatalError() }
-
-        /// Redraws only when the drawing changes, not on every SwiftUI
-        /// update (opening the editor, say).
-        func show(config: TimelineConfig, dark: Bool) {
-            if let shown, shown.config == config, shown.dark == dark { return }
-            shown = (config, dark)
-            let renderer = TimelineRenderer(
-                config: config, layout: .continuous,
-                theme: dark ? .dark : .light, showToday: true)
-            let background = TimelineRenderer.cg(dark ? "#1B1B20" : "#FAFAFC")
-            lock.withLock {
-                self.renderer = renderer
-                self.background = background
-            }
-            setNeedsDisplay()
-        }
-
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            let newSize = bounds.size
-            let changed = lock.withLock {
-                defer { size = newSize }
-                return size != newSize
-            }
-            if changed { setNeedsDisplay() }  // zoomed
-        }
-
-        override func draw(_ rect: CGRect) {
-            let (renderer, background, size) = lock.withLock {
-                (self.renderer, self.background, self.size)
-            }
-            guard let renderer, let ctx = UIGraphicsGetCurrentContext(), size.width > 0
-            else { return }
-            if let background {
-                ctx.setFillColor(background)
-                ctx.fill(rect)
-            }
-            // Flip to the renderer's bottom-left origin
-            let scale = size.width / renderer.canvasSize.width
-            ctx.translateBy(x: 0, y: size.height)
-            ctx.scaleBy(x: scale, y: -scale)
-            renderer.drawPage(0, in: ctx)
-        }
+    /// Rebuilds the renderer only when the drawing changes.
+    func show(config: TimelineConfig, dark: Bool) {
+        if let shown, shown.config == config, shown.dark == dark { return }
+        shown = (config, dark)
+        renderer = TimelineRenderer(
+            config: config, layout: .continuous,
+            theme: dark ? .dark : .light, showToday: true)
+        background = TimelineRenderer.cg(dark ? "#1B1B20" : "#FAFAFC")
     }
 
-    /// Tiles appear at once instead of fading in on every redraw.
-    final class NoFadeTiledLayer: CATiledLayer {
-        override class func fadeDuration() -> CFTimeInterval { 0 }
+    override func draw(_ rect: CGRect) {
+        guard let ctx = UIGraphicsGetCurrentContext() else { return }
+        ctx.setFillColor(background)
+        ctx.fill(rect)
+        guard let renderer else { return }
+        // To the canvas's place on screen, flipped to the renderer's
+        // bottom-left origin; drawPage skips rows outside the clip
+        let height = renderer.canvasSize.height * scale
+        ctx.translateBy(x: canvasOrigin.x - offset.x, y: canvasOrigin.y - offset.y + height)
+        ctx.scaleBy(x: scale, y: -scale)
+        renderer.drawPage(0, in: ctx)
     }
 }
