@@ -3,11 +3,13 @@ import TimelineCore
 
 /// Shared form controls used by the settings and event/holiday editors.
 
-/// Width of the event editor and timeline settings popovers.
+/// Width and inset of the event editor and timeline settings popovers.
 #if os(macOS)
 let popoverWidth: CGFloat = 300
+let popoverPadding: CGFloat = 14
 #else
-let popoverWidth: CGFloat = 360  // touch-sized controls
+let popoverWidth: CGFloat = 380  // touch-sized controls
+let popoverPadding: CGFloat = 20  // iPadOS popovers have rounder corners
 #endif
 
 /// Row of color wells for a user-defined palette, with add/remove.

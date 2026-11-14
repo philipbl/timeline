@@ -139,17 +139,28 @@ public struct EventEditor: View {
         #else
         .toggleStyle(.switch)  // the AppKit popover glitch doesn't apply
         #endif
-        .padding(14)
+        .padding(popoverPadding)
         .frame(width: popoverWidth)
-        .onAppear {
-            // Click-added events skip quick add; start typing the name
-            if showQuickAdd { quickFocused = true } else if event.name.isEmpty {
-                nameFocused = true
-            }
+        #if os(iOS)
+        .task {
+            // On a device, focus asked for while the popover animates in is
+            // dropped (the Simulator keeps it): wait until it's up
+            try? await Task.sleep(for: .milliseconds(400))
+            focusFirstField()
         }
+        #else
+        .onAppear(perform: focusFirstField)
+        #endif
         #if os(macOS)
         .onExitCommand { onCancel() }  // Escape
         #endif
+    }
+
+    /// Click-added events skip quick add; start typing the name.
+    private func focusFirstField() {
+        if showQuickAdd { quickFocused = true } else if event.name.isEmpty {
+            nameFocused = true
+        }
     }
 
     private var colorRow: some View {

@@ -74,7 +74,7 @@ public struct TimelineSettings: View {
         #if os(macOS)
         .controlSize(.small)
         #endif
-        .padding(14)
+        .padding(popoverPadding)
         .frame(width: popoverWidth)
     }
 
