@@ -283,7 +283,7 @@ struct PreviewView: View {
         let day = TimelineRenderer(config: config, layout: .continuous).day(at: point)
 
         let dropText = {
-            loadText(from: provider) { text in
+            EventDrop.loadText(from: provider) { text in
                 guard let text,
                       !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 else { return }
@@ -308,42 +308,6 @@ struct PreviewView: View {
 
     /// Pull text out of a dropped item via several strategies: plain string,
     /// then attributed (RTF), then a URL's string.
-    private func loadText(
-        from provider: NSItemProvider, completion: @escaping (String?) -> Void
-    ) {
-        if provider.hasItemConformingToTypeIdentifier("com.apple.ical.ics") {
-            // Calendar apps (Fantastical, Calendar) drop an .ics event with
-            // no plain-text flavor; hand the raw iCalendar to the parser.
-            provider.loadDataRepresentation(
-                forTypeIdentifier: "com.apple.ical.ics"
-            ) { data, _ in
-                completion(data.flatMap { String(data: $0, encoding: .utf8) })
-            }
-        } else if provider.canLoadObject(ofClass: NSString.self) {
-            _ = provider.loadObject(ofClass: NSString.self) { obj, _ in
-                completion(obj as? String)
-            }
-        } else if provider.hasItemConformingToTypeIdentifier(UTType.rtf.identifier) {
-            // RTF (e.g. some calendar apps): decode to plain text.
-            provider.loadDataRepresentation(
-                forTypeIdentifier: UTType.rtf.identifier
-            ) { data, _ in
-                let string = data.flatMap {
-                    try? NSAttributedString(
-                        data: $0,
-                        options: [.documentType: NSAttributedString.DocumentType.rtf],
-                        documentAttributes: nil)
-                }?.string
-                completion(string)
-            }
-        } else if provider.canLoadObject(ofClass: NSURL.self) {
-            _ = provider.loadObject(ofClass: NSURL.self) { obj, _ in
-                completion((obj as? URL)?.absoluteString)
-            }
-        } else {
-            completion(nil)
-        }
-    }
 
     /// A point per event (its marker) in the image's coordinate space, each
     /// tagged with the event id, so ScrollViewReader can scroll to one.

@@ -36,6 +36,7 @@ struct DocumentView: View {
                 insertEvent(TimelineEvent(name: "", start: day), fromButton: false)
             },
             onMoveEvent: moveEvent,
+            onDropText: createEvent(fromText:droppedOn:),
             editor: { editor(quickAdd: false) }
         )
         .toolbar {
@@ -85,8 +86,18 @@ struct DocumentView: View {
                     TimelineSettings(config: configBinding)
                 }
 
-                Button(action: startNewEvent) {
+                // Tap: new event today; long-press: paste one from the
+                // clipboard. A PasteButton, since iPadOS refuses a plain
+                // programmatic clipboard read.
+                Menu {
+                    PasteButton(payloadType: String.self) { strings in
+                        guard let text = strings.first else { return }
+                        Task { @MainActor in createEvent(fromText: text, droppedOn: .today()) }
+                    }
+                } label: {
                     Label("New Event", systemImage: "plus")
+                } primaryAction: {
+                    startNewEvent()
                 }
                 .popover(
                     isPresented: Binding(
@@ -179,6 +190,15 @@ struct DocumentView: View {
             dragOriginalConfig = nil
         } else if document.config != shifted {
             document.config = shifted
+        }
+    }
+
+    /// A dropped or pasted text/calendar event, opened for editing.
+    private func createEvent(fromText text: String, droppedOn day: Day) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        Task { @MainActor in
+            insertEvent(
+                await EventDrop.event(fromText: text, droppedOn: day), fromButton: false)
         }
     }
 

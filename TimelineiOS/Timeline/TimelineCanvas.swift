@@ -17,6 +17,9 @@ struct TimelineCanvas<Editor: View>: View {
     /// (event, part, days moved, released): live while dragging, then once
     /// on release.
     let onMoveEvent: (UUID, TimelineRenderer.EventHitPart, Int, Bool) -> Void
+    /// Text or a calendar event dropped on the canvas, with the day under
+    /// the drop point.
+    let onDropText: (String, Day) -> Void
     @ViewBuilder let editor: () -> Editor
 
     @Environment(\.colorScheme) private var colorScheme
@@ -25,6 +28,7 @@ struct TimelineCanvas<Editor: View>: View {
     @State private var dragTarget:
         (id: UUID, part: TimelineRenderer.EventHitPart, anchorDay: Day)?
     @State private var dragDelta = 0
+    @State private var dropTargeted = false
 
     var body: some View {
         let dark = colorScheme == .dark
@@ -52,6 +56,26 @@ struct TimelineCanvas<Editor: View>: View {
                         new != nil  // picked up
                     }
                     .sensoryFeedback(.selection, trigger: dragDelta)
+                    // Drag an event in from Calendar, or text from Notes etc.
+                    .onDrop(of: EventDrop.textTypes, isTargeted: $dropTargeted) {
+                        providers, location in
+                        guard let provider = providers.first else { return false }
+                        let day = renderer.day(at: CGPoint(
+                            x: location.x / scale, y: canvas.height - location.y / scale))
+                        EventDrop.loadText(from: provider) { text in
+                            guard let text,
+                                  !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            else { return }
+                            DispatchQueue.main.async { onDropText(text, day) }
+                        }
+                        return true
+                    }
+                    .overlay {
+                        if dropTargeted {
+                            RoundedRectangle(cornerRadius: 4)
+                                .strokeBorder(Color.accentColor, lineWidth: 2)
+                        }
+                    }
                     .onTapGesture { location in
                         // View points are top-left; the renderer's bottom-left
                         let point = CGPoint(
