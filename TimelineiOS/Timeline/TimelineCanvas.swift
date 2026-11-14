@@ -26,6 +26,7 @@ struct TimelineCanvas<Editor: View>: View {
     @ViewBuilder let editor: () -> Editor
 
     @Environment(\.colorScheme) private var colorScheme
+    @AppStorage("showTodayMarker") private var showToday = true
     @State private var gestureBaseZoom: CGFloat?
     @State private var dragTarget:
         (id: UUID, part: TimelineRenderer.EventHitPart, anchorDay: Day)?
@@ -130,8 +131,8 @@ struct TimelineCanvas<Editor: View>: View {
             // content offset counts from there
             .background(
                 ViewportCanvas(
-                    handle: viewport, config: config, dark: dark, scale: scale,
-                    canvasOrigin: canvasOrigin)
+                    handle: viewport, config: config, dark: dark, showToday: showToday,
+                    scale: scale, canvasOrigin: canvasOrigin)
                 .ignoresSafeArea())
         }
         .background(Color(hex: dark ? "#1B1B20" : "#FAFAFC"))
@@ -215,6 +216,7 @@ private struct ViewportCanvas: UIViewRepresentable {
     let handle: ViewportHandle
     let config: TimelineConfig
     let dark: Bool
+    let showToday: Bool
     let scale: CGFloat
     /// The canvas's top-left corner in scroll-content coordinates.
     let canvasOrigin: CGPoint
@@ -226,7 +228,7 @@ private struct ViewportCanvas: UIViewRepresentable {
     }
 
     func updateUIView(_ view: ViewportView, context: Context) {
-        view.show(config: config, dark: dark)
+        view.show(config: config, dark: dark, showToday: showToday)
         view.scale = scale
         view.canvasOrigin = canvasOrigin
         view.setNeedsDisplay()
@@ -251,7 +253,7 @@ private final class ViewportView: UIView {
     var canvasOrigin: CGPoint = .zero
     private var renderer: TimelineRenderer?
     private var background = TimelineRenderer.cg("#FAFAFC")
-    private var shown: (config: TimelineConfig, dark: Bool)?
+    private var shown: (config: TimelineConfig, dark: Bool, showToday: Bool)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -262,12 +264,13 @@ private final class ViewportView: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     /// Rebuilds the renderer only when the drawing changes.
-    func show(config: TimelineConfig, dark: Bool) {
-        if let shown, shown.config == config, shown.dark == dark { return }
-        shown = (config, dark)
+    func show(config: TimelineConfig, dark: Bool, showToday: Bool) {
+        if let shown, shown.config == config, shown.dark == dark,
+           shown.showToday == showToday { return }
+        shown = (config, dark, showToday)
         renderer = TimelineRenderer(
             config: config, layout: .continuous,
-            theme: dark ? .dark : .light, showToday: true)
+            theme: dark ? .dark : .light, showToday: showToday)
         background = TimelineRenderer.cg(dark ? "#1B1B20" : "#FAFAFC")
     }
 

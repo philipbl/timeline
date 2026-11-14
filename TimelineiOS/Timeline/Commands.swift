@@ -20,6 +20,7 @@ extension FocusedValues {
 /// to put in a menu.)
 struct DocumentCommands: Commands {
     @FocusedValue(\.documentActions) private var actions
+    @AppStorage("showTodayMarker") private var showTodayMarker = true
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -43,6 +44,7 @@ struct DocumentCommands: Commands {
                 .disabled(actions == nil)
         }
         CommandGroup(after: .toolbar) {
+            Toggle("Show Today Marker", isOn: $showTodayMarker)
             Button("Zoom In") { actions?.zoom(.zoomIn) }
                 .keyboardShortcut("=")
                 .disabled(actions == nil)

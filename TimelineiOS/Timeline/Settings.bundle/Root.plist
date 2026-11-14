@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- App settings, shown in the Settings app (the Mac's ⌘, window). Same
+     UserDefaults keys as the Mac. Palette names must match
+     TimelineRenderer.palettes. -->
+<plist version="1.0">
+<dict>
+	<key>PreferenceSpecifiers</key>
+	<array>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>FooterText</key>
+			<string>Apple Intelligence parses typed event text on-device when available. When off, the built-in parser is used (the same text always gives the same event).</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSToggleSwitchSpecifier</string>
+			<key>Title</key>
+			<string>Show Today Marker</string>
+			<key>Key</key>
+			<string>showTodayMarker</string>
+			<key>DefaultValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSToggleSwitchSpecifier</string>
+			<key>Title</key>
+			<string>Use Apple Intelligence for Event Text</string>
+			<key>Key</key>
+			<string>useAppleIntelligence</string>
+			<key>DefaultValue</key>
+			<false/>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>New Documents</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Title</key>
+			<string>Default Color Palette</string>
+			<key>Key</key>
+			<string>defaultPalette</string>
+			<key>DefaultValue</key>
+			<string>bright</string>
+			<key>Titles</key>
+			<array>
+				<string>Bright</string>
+				<string>Muted</string>
+				<string>Jewel</string>
+				<string>Ocean</string>
+				<string>Sunset</string>
+				<string>Forest</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>bright</string>
+				<string>muted</string>
+				<string>jewel</string>
+				<string>ocean</string>
+				<string>sunset</string>
+				<string>forest</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
