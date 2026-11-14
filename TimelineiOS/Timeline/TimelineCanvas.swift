@@ -96,24 +96,34 @@ struct TimelineCanvas<Editor: View>: View {
                     }
                     // Held long enough to drag: highlight what moves — a glow
                     // on the dot or bar, or a knob on the grabbed bar end
-                    .overlay {
-                        if let target = dragTarget {
-                            ForEach(
-                                Array(renderer.pickUpShapes(for: target.id, part: target.part)
-                                    .enumerated()),
-                                id: \.offset
-                            ) { _, shape in
-                                PickUpMark(isEnd: target.part != .whole)
-                                    .frame(
-                                        width: max(shape.width * scale, 18),
-                                        height: max(shape.height * scale, 18))
-                                    .position(
-                                        x: shape.midX * scale,
-                                        y: (canvas.height - shape.midY) * scale)
+                    .overlay(alignment: .topLeading) {
+                        ZStack(alignment: .topLeading) {
+                            Color.clear  // canvas-sized: guides measure from its corner
+                            if let target = dragTarget {
+                                ForEach(
+                                    Array(renderer.pickUpShapes(for: target.id, part: target.part)
+                                        .enumerated()),
+                                    id: \.offset
+                                ) { _, shape in
+                                    let width = max(shape.width * scale, 18)
+                                    let height = max(shape.height * scale, 18)
+                                    // Placed by alignment guides, not .position
+                                    // (which makes the frame canvas-sized), so
+                                    // it grows and shrinks around itself
+                                    // instead of sliding toward the middle
+                                    PickUpMark(isEnd: target.part != .whole)
+                                        .frame(width: width, height: height)
+                                        .alignmentGuide(.leading) { _ in
+                                            width / 2 - shape.midX * scale
+                                        }
+                                        .alignmentGuide(.top) { _ in
+                                            height / 2 - (canvas.height - shape.midY) * scale
+                                        }
+                                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                                }
                             }
-                            .transition(.scale(scale: 0.5).combined(with: .opacity))
-                            .allowsHitTesting(false)
                         }
+                        .allowsHitTesting(false)
                     }
                     // VoiceOver: the drawing is one flat view, so each event
                     // gets an element of its own, in time order; activating
