@@ -231,6 +231,14 @@ the YAML/MCP round-trip tests in `SelfTests`.
   might be) — no file watcher there yet.
 - The document browser screen is a `DocumentGroupLaunchScene`; the system
   picks its title color (a foreground style on the title is ignored).
+- iCloud conflicts: when two devices save a document before syncing, iOS
+  holds it back until the conflict is resolved, and DocumentGroup has no UI
+  for that — the document loads, even appears to SwiftUI, but never shows,
+  and New Document greys out. `DocumentView` keeps the newest version on
+  open. Check a Mac copy with `NSFileVersion.unresolvedConflictVersionsOfItem`.
+- Find's magnifier is a toolbar button that adds the `.searchable` field on
+  a background view; iPadOS 26's `.searchToolbarBehavior(.minimize)` logs an
+  Auto Layout "exceeds internal limits" warning whenever a document opens.
 - iPadOS refuses programmatic `UIPasteboard` reads from a button; pasting
   an event uses `PasteButton`. The Simulator has no VoiceOver, and SwiftUI
   builds no accessibility tree without it — check VoiceOver on a device.

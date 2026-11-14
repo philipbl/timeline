@@ -21,6 +21,8 @@ struct DocumentView: View {
     @State private var showSettings = false
     @State private var searchQuery = ""
     @State private var isSearching = false
+    /// Find is in use: its field replaces the magnifier in the toolbar.
+    @State private var showFind = false
     @State private var scrollTarget: UUID?
     /// The config before the drag in progress, for its single undo step.
     @State private var dragOriginalConfig: TimelineConfig?
@@ -53,6 +55,9 @@ struct DocumentView: View {
             zoom: $zoom,
             editor: { editor(quickAdd: false) }
         )
+        .onAppear {
+            if let fileURL { Self.resolveConflicts(at: fileURL) }
+        }
         .onChange(of: zoom) {
             if let key = Self.zoomKey(for: fileURL) {
                 UserDefaults.standard.set(Double(zoom), forKey: key)
@@ -60,10 +65,7 @@ struct DocumentView: View {
         }
         .focusedSceneValue(\.documentActions, DocumentActions(
             newEvent: startNewEvent,
-            find: {
-                closeEditor()  // as on the Mac
-                isSearching = true
-            },
+            find: beginFind,
             printTimeline: printTimeline,
             copyImage: copyImage,
             zoom: { change in
@@ -75,19 +77,35 @@ struct DocumentView: View {
                     }
                 }
             }))
-        .searchable(
-            text: $searchQuery, isPresented: $isSearching, placement: .toolbar,
-            prompt: "Find Event")
-        .minimizedSearch()
-        .searchSuggestions {
-            ForEach(TimelineEvent.matching(searchQuery, in: document.config.events)) { event in
-                // One line: suggestions don't show a second line
-                Button { openEvent(event.id) } label: {
-                    Text(event.name.isEmpty ? "(untitled)" : event.name)
-                        + Text("   " + (event.end.map { "\(event.start.shortLabel) – \($0.shortLabel)" }
-                            ?? event.start.shortLabel))
-                            .foregroundStyle(.secondary)
-                }
+        // The find field lives on a background view, so adding and removing
+        // it doesn't rebuild the canvas. (iPadOS 26's minimized search,
+        // .searchToolbarBehavior(.minimize), froze opening documents on an
+        // iPadOS 27.0.1 device.)
+        .background {
+            if showFind {
+                Color.clear
+                    .searchable(
+                        text: $searchQuery, isPresented: $isSearching, placement: .toolbar,
+                        prompt: "Find Event")
+                    .searchSuggestions {
+                        ForEach(TimelineEvent.matching(searchQuery, in: document.config.events)) {
+                            event in
+                            // One line: suggestions don't show a second line
+                            Button { openEvent(event.id) } label: {
+                                Text(event.name.isEmpty ? "(untitled)" : event.name)
+                                    + Text("   " + (event.end.map {
+                                        "\(event.start.shortLabel) – \($0.shortLabel)"
+                                    } ?? event.start.shortLabel))
+                                        .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+            }
+        }
+        .onChange(of: isSearching) {
+            if !isSearching {
+                showFind = false
+                searchQuery = ""
             }
         }
         .toolbar {
@@ -157,8 +175,22 @@ struct DocumentView: View {
                 ) {
                     editor(quickAdd: true)
                 }
+
+                if !showFind {
+                    Button(action: beginFind) {
+                        Label("Find Event", systemImage: "magnifyingglass")
+                    }
+                }
             }
         }
+    }
+
+    /// The magnifier or ⌘F: closes the editor, as on the Mac, and brings in
+    /// the find field with the keyboard up.
+    private func beginFind() {
+        closeEditor()
+        showFind = true
+        DispatchQueue.main.async { isSearching = true }  // once the field exists
     }
 
     @ViewBuilder private func editor(quickAdd: Bool) -> some View {
@@ -175,6 +207,30 @@ struct DocumentView: View {
                     for: document.config)[id]
                     ?? TimelineRenderer.predictedColorHex(
                         for: document.config, start: binding.wrappedValue.start))
+        }
+    }
+
+    /// iCloud keeps both versions when two devices save a document at once,
+    /// and iOS then holds the document back without asking which to keep
+    /// (DocumentGroup has no conflict UI), so it never appears. Keep the
+    /// newest; the others stay in the file's version history.
+    private static func resolveConflicts(at url: URL) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(at: url),
+                  !conflicts.isEmpty
+            else { return }
+            NSFileCoordinator().coordinate(
+                writingItemAt: url, options: .forReplacing, error: nil
+            ) { url in
+                let date = { (version: NSFileVersion?) in
+                    version?.modificationDate ?? .distantPast
+                }
+                if let newest = conflicts.max(by: { date($0) < date($1) }),
+                   date(newest) > date(NSFileVersion.currentVersionOfItem(at: url)) {
+                    _ = try? newest.replaceItem(at: url)
+                }
+                for version in conflicts { version.isResolved = true }
+            }
         }
     }
 
@@ -312,20 +368,5 @@ struct DocumentView: View {
         editingEventID = nil
         isNew = false
         fromButton = false
-    }
-}
-
-private extension View {
-    /// Find sits behind a magnifying glass until tapped (iPadOS 26+).
-    @ViewBuilder func minimizedSearch() -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26, *) {
-            searchToolbarBehavior(.minimize)
-        } else {
-            self
-        }
-        #else
-        self
-        #endif
     }
 }
