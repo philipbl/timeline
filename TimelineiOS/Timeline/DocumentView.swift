@@ -1,6 +1,8 @@
 import SwiftUI
 import TimelineCore
 import TimelineUI
+import UIKit
+import UniformTypeIdentifiers
 
 /// One open document: the canvas and its toolbar.
 // ponytail: editor state mirrors the Mac ContentView's (new events left
@@ -8,6 +10,7 @@ import TimelineUI
 struct DocumentView: View {
     @ObservedObject var document: TimelineDocument
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var editingEventID: UUID?
     /// The edited event was just added; it's discarded if closed unnamed.
@@ -47,6 +50,32 @@ struct DocumentView: View {
                 }
                 .disabled(!(undoManager?.canRedo ?? false))
 
+                Menu {
+                    ShareLink(
+                        item: ShareablePDF(config: document.config, title: title),
+                        preview: SharePreview(title)
+                    ) {
+                        Label("Share PDF", systemImage: "doc.richtext")
+                    }
+                    ShareLink(
+                        item: ShareableTimeline(
+                            config: document.config, title: title,
+                            dark: colorScheme == .dark),
+                        preview: SharePreview(title)
+                    ) {
+                        Label("Share Image", systemImage: "photo")
+                    }
+                    Divider()
+                    Button(action: printTimeline) {
+                        Label("Print…", systemImage: "printer")
+                    }
+                    Button(action: copyImage) {
+                        Label("Copy Image", systemImage: "doc.on.doc")
+                    }
+                } label: {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+
                 Button {
                     showSettings = true
                 } label: {
@@ -85,6 +114,31 @@ struct DocumentView: View {
                     ?? TimelineRenderer.predictedColorHex(
                         for: document.config, start: binding.wrappedValue.start))
         }
+    }
+
+    private var title: String {
+        document.config.title.isEmpty ? "Timeline" : document.config.title
+    }
+
+    /// The paged PDF, as the Mac prints it (landscape letter).
+    private func printTimeline() {
+        guard let pdf = try? Exporter.pdfData(for: document.config) else { return }
+        let info = UIPrintInfo.printInfo()
+        info.jobName = title
+        info.orientation = .landscape
+        let controller = UIPrintInteractionController.shared
+        controller.printInfo = info
+        controller.printingItem = pdf
+        controller.present(animated: true)
+    }
+
+    /// The canvas image (current appearance) on the clipboard, as ⇧⌘C does
+    /// on the Mac.
+    private func copyImage() {
+        guard let png = try? Exporter.pngData(
+            for: document.config, scale: 2, dark: colorScheme == .dark)
+        else { return }
+        UIPasteboard.general.setData(png, forPasteboardType: UTType.png.identifier)
     }
 
     private var configBinding: Binding<TimelineConfig> {

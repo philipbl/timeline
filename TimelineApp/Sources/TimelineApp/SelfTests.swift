@@ -5,6 +5,7 @@
 #if DEBUG
 
 import Foundation
+import ImageIO
 import TimelineCore
 import TimelineUI
 
@@ -856,6 +857,17 @@ enum SelfTests {
             let data = try Exporter.pdfData(for: config)
             expect(data.count > 0)
             expect(data.prefix(4) == Data("%PDF".utf8))
+        }
+        test("pngExportSizeAndDPI") {
+            let config = makeConfig(end: "2026-07-07", events: [point("A", "2026-06-18")])
+            let data = try Exporter.pngData(for: config, scale: 2)
+            let size = TimelineRenderer(config: config, layout: .continuous).canvasSize
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil)
+                    as? [CFString: Any]
+            else { return expect(false) }
+            expect(props[kCGImagePropertyPixelWidth] as? Int == Int(size.width * 2))
+            expect(props[kCGImagePropertyDPIWidth] as? Double == 144)
         }
 
         if failureCount == 0 {
