@@ -32,7 +32,7 @@ mention it are historical.
   the toolbar puts New Event before Share/Settings because items in the "…"
   overflow lose a Menu's primary action. Works: document
   browser (Files / On My iPad › Timeline), the canvas (vector drawing of
-  the visible part, pinch zoom 25–300% saved per document, light/dark), tap
+  the visible part, pinch zoom 100–300% saved per document, light/dark), tap
   an event to edit in a popover, tap an empty day to add, + with quick add
   (long-press + to paste an event), timeline settings, undo/redo buttons,
   press-and-hold then drag to move an event or resize a bar end (one undo

@@ -71,8 +71,8 @@ struct DocumentView: View {
             zoom: { change in
                 withAnimation(.snappy) {
                     switch change {
-                    case .zoomIn: zoom = min(zoom * 1.25, 3)
-                    case .zoomOut: zoom = max(zoom / 1.25, 0.25)
+                    case .zoomIn: zoom = (zoom * 1.25).clamped(to: Canvas.zoomRange)
+                    case .zoomOut: zoom = (zoom / 1.25).clamped(to: Canvas.zoomRange)
                     case .actualSize: zoom = 1
                     }
                 }
@@ -259,7 +259,7 @@ struct DocumentView: View {
 
     private static func savedZoom(for url: URL?) -> CGFloat {
         let saved = zoomKey(for: url).map { UserDefaults.standard.double(forKey: $0) } ?? 0
-        return saved > 0 ? saved : 1
+        return saved > 0 ? CGFloat(saved).clamped(to: Canvas.zoomRange) : 1
     }
 
     private var title: String {
@@ -387,5 +387,13 @@ struct DocumentView: View {
         editingEventID = nil
         isNew = false
         fromButton = false
+    }
+}
+
+private typealias Canvas = TimelineCanvas<EmptyView>
+
+extension Comparable {
+    func clamped(to range: ClosedRange<Self>) -> Self {
+        min(max(self, range.lowerBound), range.upperBound)
     }
 }

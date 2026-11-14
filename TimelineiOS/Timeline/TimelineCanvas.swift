@@ -9,6 +9,10 @@ import UIKit
 /// event, then drag, to move it (or a bar's end, to resize it) — a plain
 /// drag scrolls.
 struct TimelineCanvas<Editor: View>: View {
+    /// 100% already fits the width, so zooming out would only shrink the
+    /// text.
+    static var zoomRange: ClosedRange<CGFloat> { 1...3 }
+
     let config: TimelineConfig
     let editingEventID: UUID?
     @Binding var editorPresented: Bool
@@ -208,7 +212,8 @@ struct TimelineCanvas<Editor: View>: View {
             MagnifyGesture()
                 .onChanged { value in
                     if gestureBaseZoom == nil { gestureBaseZoom = zoom }
-                    zoom = min(max((gestureBaseZoom ?? 1) * value.magnification, 0.25), 3)
+                    zoom = ((gestureBaseZoom ?? 1) * value.magnification)
+                        .clamped(to: Self.zoomRange)
                 }
                 .onEnded { _ in gestureBaseZoom = nil })
     }
