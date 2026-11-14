@@ -37,10 +37,15 @@ struct TimelineCanvas<Editor: View>: View {
 
     var body: some View {
         let dark = colorScheme == .dark
-        let renderer = TimelineRenderer(config: config, layout: .continuous)
-        let canvas = renderer.canvasSize
 
         GeometryReader { geo in
+            // On a phone a full row would be unreadably small: show as many
+            // days per row as fit at full size instead (the document's own
+            // days per row is unchanged)
+            let rowDays = UIDevice.current.userInterfaceIdiom == .phone
+                ? Int((geo.size.width - 48 - 108) / 30) + 1 : nil
+            let renderer = TimelineRenderer(config: config, layout: .continuous, rowDays: rowDays)
+            let canvas = renderer.canvasSize
             // 100% fits a full row to the width; shorter timelines share
             // that scale (and sit centered) rather than filling it
             let displayWidth =
@@ -193,7 +198,8 @@ struct TimelineCanvas<Editor: View>: View {
             // content offset counts from there
             .background(
                 ViewportCanvas(
-                    handle: viewport, config: config, dark: dark, showToday: showToday,
+                    handle: viewport, config: config, rowDays: rowDays, dark: dark,
+                    showToday: showToday,
                     scale: scale, canvasOrigin: canvasOrigin)
                 .ignoresSafeArea())
         }
@@ -301,6 +307,7 @@ private struct HoldToDrag: UIGestureRecognizerRepresentable {
 private struct ViewportCanvas: UIViewRepresentable {
     let handle: ViewportHandle
     let config: TimelineConfig
+    let rowDays: Int?
     let dark: Bool
     let showToday: Bool
     let scale: CGFloat
@@ -314,7 +321,7 @@ private struct ViewportCanvas: UIViewRepresentable {
     }
 
     func updateUIView(_ view: ViewportView, context: Context) {
-        view.show(config: config, dark: dark, showToday: showToday)
+        view.show(config: config, rowDays: rowDays, dark: dark, showToday: showToday)
         view.scale = scale
         view.canvasOrigin = canvasOrigin
         view.setNeedsDisplay()
@@ -339,7 +346,7 @@ private final class ViewportView: UIView {
     var canvasOrigin: CGPoint = .zero
     private var renderer: TimelineRenderer?
     private var background = TimelineRenderer.cg("#FAFAFC")
-    private var shown: (config: TimelineConfig, dark: Bool, showToday: Bool)?
+    private var shown: (config: TimelineConfig, rowDays: Int?, dark: Bool, showToday: Bool)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -350,13 +357,13 @@ private final class ViewportView: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     /// Rebuilds the renderer only when the drawing changes.
-    func show(config: TimelineConfig, dark: Bool, showToday: Bool) {
-        if let shown, shown.config == config, shown.dark == dark,
+    func show(config: TimelineConfig, rowDays: Int?, dark: Bool, showToday: Bool) {
+        if let shown, shown.config == config, shown.rowDays == rowDays, shown.dark == dark,
            shown.showToday == showToday { return }
-        shown = (config, dark, showToday)
+        shown = (config, rowDays, dark, showToday)
         renderer = TimelineRenderer(
             config: config, layout: .continuous,
-            theme: dark ? .dark : .light, showToday: showToday)
+            theme: dark ? .dark : .light, showToday: showToday, rowDays: rowDays)
         background = TimelineRenderer.cg(dark ? "#1B1B20" : "#FAFAFC")
     }
 

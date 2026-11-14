@@ -12,6 +12,43 @@ let popoverWidth: CGFloat = 380  // touch-sized controls
 let popoverPadding: CGFloat = 20  // iPadOS popovers have rounder corners
 #endif
 
+extension View {
+    /// The popovers' width on iPad and Mac. A phone shows popovers as
+    /// sheets: there the content fills the width and the sheet fits its
+    /// height (scrolling if it's taller than the screen).
+    @ViewBuilder func popoverFrame() -> some View {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            modifier(PhoneSheet())
+        } else {
+            frame(width: popoverWidth)
+        }
+        #else
+        frame(width: popoverWidth)
+        #endif
+    }
+}
+
+#if os(iOS)
+private struct PhoneSheet: ViewModifier {
+    @State private var height: CGFloat = 400
+
+    func body(content: Content) -> some View {
+        ScrollView {
+            content
+                .frame(maxWidth: .infinity)
+                .background(GeometryReader { geo in
+                    Color.clear
+                        .onAppear { height = geo.size.height }
+                        .onChange(of: geo.size.height) { _, new in height = new }
+                })
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height)])
+    }
+}
+#endif
+
 /// Row of color wells for a user-defined palette, with add/remove.
 struct CustomPaletteEditor: View {
     @Binding var colors: [String]

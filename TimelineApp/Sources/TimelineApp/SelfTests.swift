@@ -512,6 +512,15 @@ enum SelfTests {
             let rows = TimelineRenderer(config: starter, layout: .continuous).rows
             expect(rows.count == 1 && rows[0].numDays == 21)
         }
+        test("rowDaysNarrowsRowsOnlyWhenFewer") {
+            let config = makeConfig(end: "2026-07-07", events: [point("Dentist", "2026-06-10")])
+            let normal = TimelineRenderer(config: config, layout: .continuous)
+            let phone = TimelineRenderer(config: config, layout: .continuous, rowDays: 9)
+            expect(phone.rows.allSatisfy { $0.numDays <= 9 } && phone.rows.count > normal.rows.count)
+            expect(phone.dayWidth == 30 && phone.fullRowWidth == 54 + 8 * 30 + 54)
+            let wide = TimelineRenderer(config: config, layout: .continuous, rowDays: 99)
+            expect(wide.rows.count == normal.rows.count && wide.dayWidth == normal.dayWidth)
+        }
         test("spokenDetailsListDatesFlagsAndNotes") {
             var trip = span("Trip", "2026-06-25", "2026-07-03")
             trip.important = true

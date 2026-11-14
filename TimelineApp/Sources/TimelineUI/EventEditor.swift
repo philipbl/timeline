@@ -140,7 +140,7 @@ public struct EventEditor: View {
         .toggleStyle(.switch)  // the AppKit popover glitch doesn't apply
         #endif
         .padding(popoverPadding)
-        .frame(width: popoverWidth)
+        .popoverFrame()
         #if os(iOS)
         .task {
             // On a device, focus asked for while the popover animates in is

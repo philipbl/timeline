@@ -1,6 +1,6 @@
 # Timeline — project guide
 
-Native SwiftUI macOS app (and an iPad app in progress) for `.timeline`
+Native SwiftUI macOS app (and an iPad/iPhone app in progress) for `.timeline`
 documents (plain YAML). Renders visual timelines (dots for single days, bars
 for ranges) to a live canvas, PDF, PNG, print, and Quick Look. Also ships an MCP server and Claude plugin. GPLv3,
 public at github.com/philipbl/timeline.
@@ -24,8 +24,13 @@ mention it are historical.
   click-an-empty-day-to-add and tentative events and drew the canvas
   directly instead of as a bitmap (~430–770 MB → ~96 MB). `main` is the
   release branch.
-- iPad app in progress on `feature/shared-core` (iPhone later; unreleased,
-  version 0.1, bundle ID `com.philipbl.timeline.ios`). Works: document
+- iPad and iPhone app in progress on `feature/shared-core` (unreleased,
+  version 0.1, bundle ID `com.philipbl.timeline.ios`, device family 1,2).
+  iPhone: rows show as many days as fit at full size (`rowDays` in the
+  renderer, ~9 portrait / ~20 landscape; the document's days per row is
+  unchanged), popovers become content-fitted sheets (`popoverFrame()`), and
+  the toolbar puts New Event before Share/Settings because items in the "…"
+  overflow lose a Menu's primary action. Works: document
   browser (Files / On My iPad › Timeline), the canvas (vector drawing of
   the visible part, pinch zoom 25–300% saved per document, light/dark), tap
   an event to edit in a popover, tap an empty day to add, + with quick add
@@ -173,7 +178,10 @@ the YAML/MCP round-trip tests in `SelfTests`.
 
 - Zoom 100% fits a **full row** to the window (`TimelineRenderer.fullRowWidth`),
   not the canvas's actual width, so every timeline shows at the same scale;
-  one shorter than a row sits centered instead of stretching. Same on iPad.
+  one shorter than a row sits centered instead of stretching. Same on iPad;
+  on iPhone a "row" is the narrower one that fits at full size. No bounce
+  when the canvas fits (`scrollBounceBehavior(.basedOnSize, axes:)` — the
+  default axes are vertical only).
 - Click an event → editor popover on the canvas. Drag an event to move it;
   drag a bar end to resize (one undo step per drag).
 - Click empty space in a row's band (label area above the axis through the

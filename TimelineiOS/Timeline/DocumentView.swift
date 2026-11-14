@@ -120,60 +120,17 @@ struct DocumentView: View {
                 }
                 .disabled(!(undoManager?.canRedo ?? false))
 
-                Menu {
-                    ShareLink(
-                        item: ShareablePDF(config: document.config, title: title),
-                        preview: SharePreview(title)
-                    ) {
-                        Label("Share PDF", systemImage: "doc.richtext")
-                    }
-                    ShareLink(
-                        item: ShareableTimeline(
-                            config: document.config, title: title,
-                            dark: colorScheme == .dark),
-                        preview: SharePreview(title)
-                    ) {
-                        Label("Share Image", systemImage: "photo")
-                    }
-                    Divider()
-                    Button(action: printTimeline) {
-                        Label("Print…", systemImage: "printer")
-                    }
-                    Button(action: copyImage) {
-                        Label("Copy Image", systemImage: "doc.on.doc")
-                    }
-                } label: {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                }
-
-                Button {
-                    showSettings = true
-                } label: {
-                    Label("Timeline Settings", systemImage: "slider.horizontal.3")
-                }
-                .popover(isPresented: $showSettings) {
-                    TimelineSettings(config: configBinding)
-                }
-
-                // Tap: new event today; long-press: paste one from the
-                // clipboard. A PasteButton, since iPadOS refuses a plain
-                // programmatic clipboard read.
-                Menu {
-                    PasteButton(payloadType: String.self) { strings in
-                        guard let text = strings.first else { return }
-                        Task { @MainActor in createEvent(fromText: text, droppedOn: .today()) }
-                    }
-                } label: {
-                    Label("New Event", systemImage: "plus")
-                } primaryAction: {
-                    startNewEvent()
-                }
-                .popover(
-                    isPresented: Binding(
-                        get: { editingEventID != nil && fromButton },
-                        set: { if !$0 { closeEditor() } })
-                ) {
-                    editor(quickAdd: true)
+                // A phone has room for three buttons and puts the rest in a
+                // "…" menu, where New Event's tap action is lost (only its
+                // Paste submenu shows), so there it comes first
+                if UIDevice.current.userInterfaceIdiom == .phone {
+                    newEventMenu
+                    shareMenu
+                    settingsButton
+                } else {
+                    shareMenu
+                    settingsButton
+                    newEventMenu
                 }
 
                 if !showFind {
@@ -182,6 +139,68 @@ struct DocumentView: View {
                     }
                 }
             }
+        }
+    }
+
+    private var shareMenu: some View {
+        Menu {
+            ShareLink(
+                item: ShareablePDF(config: document.config, title: title),
+                preview: SharePreview(title)
+            ) {
+                Label("Share PDF", systemImage: "doc.richtext")
+            }
+            ShareLink(
+                item: ShareableTimeline(
+                    config: document.config, title: title,
+                    dark: colorScheme == .dark),
+                preview: SharePreview(title)
+            ) {
+                Label("Share Image", systemImage: "photo")
+            }
+            Divider()
+            Button(action: printTimeline) {
+                Label("Print…", systemImage: "printer")
+            }
+            Button(action: copyImage) {
+                Label("Copy Image", systemImage: "doc.on.doc")
+            }
+        } label: {
+            Label("Share", systemImage: "square.and.arrow.up")
+        }
+    }
+
+    private var settingsButton: some View {
+        Button {
+            showSettings = true
+        } label: {
+            Label("Timeline Settings", systemImage: "slider.horizontal.3")
+        }
+        .popover(isPresented: $showSettings) {
+            TimelineSettings(config: configBinding)
+        }
+    }
+
+    @ViewBuilder private var newEventMenu: some View {
+        // Tap: new event today; long-press: paste one from the
+        // clipboard. A PasteButton, since iPadOS refuses a plain
+        // programmatic clipboard read.
+        Menu {
+            PasteButton(payloadType: String.self) { strings in
+                guard let text = strings.first else { return }
+                Task { @MainActor in createEvent(fromText: text, droppedOn: .today()) }
+            }
+        } label: {
+            Label("New Event", systemImage: "plus")
+        } primaryAction: {
+            startNewEvent()
+        }
+        .popover(
+            isPresented: Binding(
+                get: { editingEventID != nil && fromButton },
+                set: { if !$0 { closeEditor() } })
+        ) {
+            editor(quickAdd: true)
         }
     }
 

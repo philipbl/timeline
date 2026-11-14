@@ -286,9 +286,12 @@ public struct TimelineRenderer {
         return palette[priorNamed % palette.count]
     }
 
+    /// `rowDays` (continuous layout): show at most that many days per row,
+    /// at the default 30pt spacing, when that's fewer than the document's
+    /// own. For phones, where a full row would make the text unreadable.
     public init(
         config: TimelineConfig, layout: Layout = .paged, theme: Theme = .light,
-        includeGenerated: Bool = false, showToday: Bool = false
+        includeGenerated: Bool = false, showToday: Bool = false, rowDays: Int? = nil
     ) {
         self.config = config
         self.layout = layout
@@ -335,13 +338,21 @@ public struct TimelineRenderer {
         // days_per_row stretches/shrinks day spacing to fill the row;
         // without it, days get 30pt each
         let usableWidth = Self.pageSize.width - leftMargin - rightMargin
+        var rowMax: Int
+        var spacing: CGFloat
         if let daysPerRow = config.daysPerRow, daysPerRow >= 3 {
-            self.maxDaysPerRow = min(daysPerRow, 60)
-            self.dayWidth = usableWidth / CGFloat(min(daysPerRow, 60))
+            rowMax = min(daysPerRow, 60)
+            spacing = usableWidth / CGFloat(rowMax)
         } else {
-            self.dayWidth = 30
-            self.maxDaysPerRow = max(1, Int(usableWidth / 30))
+            spacing = 30
+            rowMax = max(1, Int(usableWidth / 30))
         }
+        if let rowDays, layout == .continuous, rowDays < rowMax {
+            rowMax = max(3, rowDays)
+            spacing = 30
+        }
+        self.maxDaysPerRow = rowMax
+        self.dayWidth = spacing
 
         let resolved = Self.resolvedColorHex(for: config)
         self.eventColorMap = resolved.mapValues { Self.cg($0) }

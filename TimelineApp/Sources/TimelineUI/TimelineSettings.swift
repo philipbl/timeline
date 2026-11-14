@@ -75,7 +75,7 @@ public struct TimelineSettings: View {
         .controlSize(.small)
         #endif
         .padding(popoverPadding)
-        .frame(width: popoverWidth)
+        .popoverFrame()
     }
 
     private var palettePicker: some View {
