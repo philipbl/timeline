@@ -105,8 +105,12 @@ struct TimelineCanvas<Editor: View>: View {
                                         .enumerated()),
                                     id: \.offset
                                 ) { _, shape in
-                                    let width = max(shape.width * scale, 18)
-                                    let height = max(shape.height * scale, 18)
+                                    // Big enough to show around a fingertip
+                                    let width = max(shape.width * scale + 24, 60)
+                                    let height = max(
+                                        shape.height * scale + 24,
+                                        shape.width > shape.height && target.part == .whole
+                                            ? 44 : 60)
                                     // Placed by alignment guides, not .position
                                     // (which makes the frame canvas-sized), so
                                     // it grows and shrinks around itself
@@ -245,23 +249,24 @@ struct TimelineCanvas<Editor: View>: View {
     }
 }
 
-/// The picked-up highlight: a glowing outline around a dot or bar, or a
-/// round knob on a bar end being resized.
+/// The picked-up highlight: a glowing ring around a dot or bar, sized to
+/// show around a fingertip, with a knob on a bar end being resized.
 private struct PickUpMark: View {
     let isEnd: Bool
 
     var body: some View {
-        if isEnd {
-            Circle()
-                .fill(.white)
-                .overlay(Circle().strokeBorder(Color.accentColor, lineWidth: 3))
-                .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
-        } else {
-            Capsule()
-                .fill(Color.accentColor.opacity(0.18))
+        ZStack {
+            Capsule()  // a circle around a dot or bar end
+                .fill(Color.accentColor.opacity(0.15))
                 .overlay(Capsule().strokeBorder(Color.accentColor, lineWidth: 2.5))
                 .shadow(color: Color.accentColor.opacity(0.5), radius: 6)
-                .padding(-3)
+            if isEnd {
+                Circle()  // the knob, on the end itself
+                    .fill(.white)
+                    .overlay(Circle().strokeBorder(Color.accentColor, lineWidth: 3))
+                    .frame(width: 16, height: 16)
+                    .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+            }
         }
     }
 }
