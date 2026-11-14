@@ -164,8 +164,35 @@ struct HolidayRow: View {
                 }
             }
         }
+        #if os(iOS)
+        .disclosureGroupStyle(PlainLabelDisclosureStyle())
+        #endif
     }
 }
+
+#if os(iOS)
+/// iOS draws a DisclosureGroup's label as one button: tinted, centered, and
+/// a tap anywhere toggles it, which fights the name field. Here only the
+/// chevron toggles.
+private struct PlainLabelDisclosureStyle: DisclosureGroupStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                configuration.label
+                Button {
+                    withAnimation { configuration.isExpanded.toggle() }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+                }
+                .buttonStyle(.borderless)
+            }
+            if configuration.isExpanded { configuration.content }
+        }
+    }
+}
+#endif
 
 extension Color {
     public init(hex: String) {
