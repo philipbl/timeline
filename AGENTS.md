@@ -148,6 +148,17 @@ the YAML/MCP round-trip tests in `SelfTests`.
   CoreAnimation hold ~3 copies, which reached 430–770 MB for a year-long
   timeline. `drawPage` skips rows outside the clip so tile redraws stay
   cheap. Measure with `footprint <pid>`.
+- Launch: SwiftUI's DocumentGroup opens an untitled window by itself and
+  ignores `applicationShouldOpenUntitledFile`, so restored documents got an
+  extra Untitled. On macOS 15+ the scene's launch window is suppressed
+  (`TimelineAppMain`; `TimelineAppMainLegacy` keeps macOS 14) and
+  `applicationDidFinishLaunching` opens the new document only for the
+  "open application" Apple event with nothing restored
+  (`launchIsDefaultUserInfoKey` is useless: false even for a plain launch).
+  Test launch behavior with a throwaway copy (own bundle ID, LSHandlerRank
+  None, no PlugIns) started via `open -a`: a binary run from Terminal gets
+  no launch event, and a force-killed copy has its windows restored by
+  macOS on the next launch, so have it quit itself.
 - No double-click handler on the canvas: pairing it with single-click delays
   every click ~0.3 s.
 - In Swift, `"\r\n"` is a **single Character** — split lines on `\.isNewline`,
