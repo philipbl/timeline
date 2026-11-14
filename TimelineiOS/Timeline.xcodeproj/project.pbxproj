@@ -9,15 +9,54 @@
 /* Begin PBXBuildFile section */
 		7A0000000000000000000014 /* TimelineCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7A0000000000000000000012 /* TimelineCore */; };
 		7A0000000000000000000015 /* TimelineUI in Frameworks */ = {isa = PBXBuildFile; productRef = 7A0000000000000000000013 /* TimelineUI */; };
+		7A000000000000000000001E /* TimelineCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7A000000000000000000001D /* TimelineCore */; };
+		7A0000000000000000000024 /* TimelineThumbnail.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000017 /* TimelineThumbnail.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		7A0000000000000000000026 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7A0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7A0000000000000000000016;
+			remoteInfo = TimelineThumbnail;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		7A0000000000000000000023 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				7A0000000000000000000024 /* TimelineThumbnail.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		7A0000000000000000000004 /* Timeline.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Timeline.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A0000000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7A0000000000000000000017 /* TimelineThumbnail.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TimelineThumbnail.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		7A0000000000000000000022 /* ThumbnailInfo.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = ThumbnailInfo.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		7A000000000000000000001C /* Exceptions for "TimelineThumbnail" folder in "TimelineThumbnail" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				main.swift,
+			);
+			target = 7A0000000000000000000016 /* TimelineThumbnail */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		7A0000000000000000000006 /* Timeline */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Timeline; sourceTree = "<group>"; };
+		7A000000000000000000001B /* TimelineThumbnail */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (7A000000000000000000001C /* Exceptions for "TimelineThumbnail" folder in "TimelineThumbnail" target */, ); name = TimelineThumbnail; path = ../TimelineApp/Sources/TimelineThumbnail; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -30,6 +69,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7A0000000000000000000019 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7A000000000000000000001E /* TimelineCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -38,6 +85,8 @@
 			children = (
 				7A0000000000000000000005 /* Info.plist */,
 				7A0000000000000000000006 /* Timeline */,
+				7A0000000000000000000022 /* ThumbnailInfo.plist */,
+				7A000000000000000000001B /* TimelineThumbnail */,
 				7A0000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -46,6 +95,7 @@
 			isa = PBXGroup;
 			children = (
 				7A0000000000000000000004 /* Timeline.app */,
+				7A0000000000000000000017 /* TimelineThumbnail.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -60,10 +110,12 @@
 				7A0000000000000000000008 /* Sources */,
 				7A0000000000000000000009 /* Frameworks */,
 				7A000000000000000000000A /* Resources */,
+				7A0000000000000000000023 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				7A0000000000000000000025 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				7A0000000000000000000006 /* Timeline */,
@@ -76,6 +128,29 @@
 			productName = Timeline;
 			productReference = 7A0000000000000000000004 /* Timeline.app */;
 			productType = "com.apple.product-type.application";
+		};
+		7A0000000000000000000016 /* TimelineThumbnail */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7A000000000000000000001F /* Build configuration list for PBXNativeTarget "TimelineThumbnail" */;
+			buildPhases = (
+				7A0000000000000000000018 /* Sources */,
+				7A0000000000000000000019 /* Frameworks */,
+				7A000000000000000000001A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				7A000000000000000000001B /* TimelineThumbnail */,
+			);
+			name = TimelineThumbnail;
+			packageProductDependencies = (
+				7A000000000000000000001D /* TimelineCore */,
+			);
+			productName = TimelineThumbnail;
+			productReference = 7A0000000000000000000017 /* TimelineThumbnail.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -105,12 +180,20 @@
 			projectRoot = "";
 			targets = (
 				7A0000000000000000000007 /* Timeline */,
+				7A0000000000000000000016 /* TimelineThumbnail */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		7A000000000000000000000A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A000000000000000000001A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -127,7 +210,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7A0000000000000000000018 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		7A0000000000000000000025 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7A0000000000000000000016 /* TimelineThumbnail */;
+			targetProxy = 7A0000000000000000000026 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		7A000000000000000000000D /* Debug */ = {
@@ -228,6 +326,54 @@
 			};
 			name = Release;
 		};
+		7A0000000000000000000020 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ThumbnailInfo.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Timeline Thumbnail";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.philipbl.timeline.ios.thumbnail;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		7A0000000000000000000021 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ThumbnailInfo.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Timeline Thumbnail";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.philipbl.timeline.ios.thumbnail;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -249,6 +395,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		7A000000000000000000001F /* Build configuration list for PBXNativeTarget "TimelineThumbnail" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A0000000000000000000020 /* Debug */,
+				7A0000000000000000000021 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -266,6 +421,10 @@
 		7A0000000000000000000013 /* TimelineUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TimelineUI;
+		};
+		7A000000000000000000001D /* TimelineCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TimelineCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
