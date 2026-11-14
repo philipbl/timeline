@@ -112,7 +112,13 @@ enum Main {
         // double up with (or fight) our own restore in AppDelegate.
         UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")
 
-        TimelineAppMain.main()
+        // The launch-window fix needs macOS 15, and a scene modifier can't
+        // be applied conditionally inside a scene builder
+        if #available(macOS 15, *) {
+            TimelineAppMain.main()
+        } else {
+            TimelineAppMainLegacy.main()
+        }
     }
 }
 
@@ -134,9 +140,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         didRestore = restoreOpenDocuments()
     }
 
-    /// Suppress the launch Open panel if we restored documents.
+    /// Suppress the launch Open panel if we restored documents. (macOS 14;
+    /// on 15+ AppKit no longer asks — see applicationDidFinishLaunching.)
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool {
         !didRestore
+    }
+
+    /// macOS 15+ suppresses SwiftUI's launch window (see TimelineAppMain),
+    /// and AppKit no longer asks applicationShouldOpenUntitledFile, so a
+    /// plain launch opens its new document here: only for the "open
+    /// application" event (not opening a file from Finder, which has no
+    /// current event here, or a timeline:// link) and only if nothing was
+    /// restored. (launchIsDefaultUserInfoKey can't tell: it's false even
+    /// for a plain launch.)
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard #available(macOS 15, *), !didRestore,
+              let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventClass == AEEventClass(kCoreEventClass),
+              event.eventID == AEEventID(kAEOpenApplication)
+        else { return }
+        DispatchQueue.main.async {
+            NSDocumentController.shared.newDocument(nil)
+        }
     }
 
     /// Dock-icon click with no windows open shows the Open panel.
@@ -190,10 +215,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// macOS 15+: SwiftUI's own launch window is suppressed. It opened an
+/// untitled document even beside restored ones; AppDelegate opens the new
+/// document itself on a plain launch with nothing restored.
+@available(macOS 15, *)
 struct TimelineAppMain: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
+        TimelineScenes.documents.defaultLaunchBehavior(.suppressed)
+        TimelineScenes.settings
+    }
+}
+
+// ponytail: delete when macOS 15 becomes the deployment target
+struct TimelineAppMainLegacy: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    var body: some Scene {
+        TimelineScenes.documents
+        TimelineScenes.settings
+    }
+}
+
+@MainActor
+enum TimelineScenes {
+    static var documents: some Scene {
         DocumentGroup(newDocument: { TimelineDocument() }) { file in
             ContentView(document: file.document, fileURL: file.fileURL)
         }
@@ -201,8 +248,10 @@ struct TimelineAppMain: App {
         .commands {
             TimelineCommands()
         }
+    }
 
-        // Adds the standard "Settings…" menu item (⌘,).
+    /// Adds the standard "Settings…" menu item (⌘,).
+    static var settings: some Scene {
         Settings {
             SettingsView()
         }
