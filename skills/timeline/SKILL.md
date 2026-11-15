@@ -1,6 +1,6 @@
 ---
 name: timeline
-description: Create, edit, and render visual timeline documents using the timeline MCP tools. Use when the user asks to create a timeline, schedule, or visual plan; add/change/remove events on a timeline; or render a timeline as a PNG or PDF.
+description: Create, edit, and render visual timeline documents using the timeline MCP tools. Use when the user asks to create a timeline, schedule, or visual plan; add/change/remove events on a timeline; render a timeline as a PNG or PDF; or export its events as an .ics calendar file.
 ---
 
 # Timeline documents
@@ -23,7 +23,9 @@ automatic color assignment. Manage them with the `timeline` MCP tools.
    `days_per_row` via `set_timeline_options`), and re-render.
 4. Final output: render to `.pdf` for printing (US letter landscape,
    paged) or `.png` for sharing (single image; `dark: true` for a
-   dark version).
+   dark version). To put the events in a calendar app, render to `.ics`
+   (one all-day event each; tentative and important carry over, colors
+   don't).
 
 ## Conventions
 

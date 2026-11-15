@@ -8,22 +8,23 @@ public enum EventDrop {
     /// What a canvas accepts as event text: calendar events (which may come
     /// with no plain-text flavor), text, RTF, and links.
     public static let textTypes: [UTType] = [
-        UTType("com.apple.ical.ics")!, .calendarEvent, .rtf, .plainText, .text, .url,
+        .ics, .calendarEvent, .rtf, .plainText, .text, .url,
     ]
 
-    /// The event for dropped or pasted text: iCalendar is read directly
-    /// (SUMMARY/DTSTART/DTEND, no natural-language guessing); other text goes
-    /// through the natural-language parser, else becomes the name of an event
-    /// on `day`.
-    public static func event(fromText text: String, droppedOn day: Day) async -> TimelineEvent {
-        if text.contains("BEGIN:VEVENT"), let parsed = EventParser.parseICS(text) {
-            return TimelineEvent(name: parsed.name, start: parsed.start, end: parsed.end)
+    /// The events for dropped or pasted text: iCalendar is read directly
+    /// (every VEVENT, no natural-language guessing); other text goes through
+    /// the natural-language parser, else becomes the name of an event on
+    /// `day`.
+    public static func events(fromText text: String, droppedOn day: Day) async -> [TimelineEvent] {
+        if text.contains("BEGIN:VEVENT") {
+            let events = EventParser.parseICSEvents(text)
+            if !events.isEmpty { return events }
         }
         if let parsed = await EventIntelligence.parse(text, relativeTo: .today()) {
-            return TimelineEvent(name: parsed.name, start: parsed.start, end: parsed.end)
+            return [TimelineEvent(name: parsed.name, start: parsed.start, end: parsed.end)]
         }
-        return TimelineEvent(
-            name: text.trimmingCharacters(in: .whitespacesAndNewlines), start: day)
+        return [TimelineEvent(
+            name: text.trimmingCharacters(in: .whitespacesAndNewlines), start: day)]
     }
 
     /// The text of a dropped item, tried as iCalendar, plain text, RTF, then

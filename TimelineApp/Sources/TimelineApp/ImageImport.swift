@@ -313,20 +313,8 @@ enum ImageImport {
     /// `config` with the candidates added (unnamed ones skipped), explicit
     /// bounds stretched to show them, and events kept in date order.
     static func adding(_ candidates: [ImportCandidate], to config: TimelineConfig) -> TimelineConfig {
-        var config = config
-        for candidate in candidates
-        where !candidate.name.trimmingCharacters(in: .whitespaces).isEmpty {
-            config.events.append(TimelineEvent(
-                name: candidate.name, start: candidate.start, end: candidate.end,
-                notes: candidate.notes))
-            if let lower = config.timelineStart, candidate.start < lower {
-                config.timelineStart = candidate.start
-            }
-            if let upper = config.timelineEnd, upper < (candidate.end ?? candidate.start) {
-                config.timelineEnd = candidate.end ?? candidate.start
-            }
-        }
-        config.events.sort { $0.start < $1.start }
-        return config
+        config.adding(candidates
+            .filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
+            .map { TimelineEvent(name: $0.name, start: $0.start, end: $0.end, notes: $0.notes) })
     }
 }

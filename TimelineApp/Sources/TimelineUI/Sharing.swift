@@ -53,3 +53,29 @@ public struct ShareablePDF: Transferable {
         }
     }
 }
+
+/// The timeline's events as an iCalendar (.ics) file, built when shared.
+public struct ShareableCalendar: Transferable {
+    public let config: TimelineConfig
+    public let title: String
+
+    public init(config: TimelineConfig, title: String) {
+        self.config = config
+        self.title = title
+    }
+
+    public static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .ics) { item in
+            Exporter.icsData(for: item.config)
+        }
+        .suggestedFileName {
+            ShareableTimeline(config: $0.config, title: $0.title, dark: false).baseName
+                + ".ics"
+        }
+    }
+}
+
+extension UTType {
+    /// iCalendar files (.ics), as Calendar declares them.
+    public static let ics = UTType("com.apple.ical.ics")!
+}

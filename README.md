@@ -1,7 +1,8 @@
 # Timeline
 
 A native Mac app for creating timeline PDFs and images. Edit events in a
-form, watch the timeline render live, and export to PDF or PNG.
+form, watch the timeline render live, and export to PDF, PNG, or a
+calendar file.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/example-dark.png">
@@ -31,8 +32,10 @@ form, watch the timeline render live, and export to PDF or PNG.
   Google's Gemma 4 (E4B), downloaded on first use (~5.2 GB, Apple silicon)
   and run entirely on your Mac; without it, basic text recognition is used.
   Manage the model in Settings
-- **Export** — paged PDF (US letter, landscape) or single PNG at up to
-  288 dpi
+- **Export** — paged PDF (US letter, landscape), single PNG at up to
+  288 dpi, or an .ics calendar file (File › Export as Calendar…) that
+  Calendar, Google Calendar, and Outlook import as all-day events.
+  Dropping an .ics file on the canvas adds its events
 - **Finder integration** — custom document icon and Quick Look
   previews for .timeline files (select one and press Space)
 
@@ -147,6 +150,7 @@ The app binary doubles as a CLI for scripting and CI:
 ```bash
 TimelineApp/.build/release/TimelineApp --render events.timeline out.pdf
 TimelineApp/.build/release/TimelineApp --render events.timeline out.png
+TimelineApp/.build/release/TimelineApp --render events.timeline out.ics
 TimelineApp/.build/release/TimelineApp --extract-events flyer.jpg   # [--basic]
 ```
 

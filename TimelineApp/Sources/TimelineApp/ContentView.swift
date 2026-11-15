@@ -149,6 +149,7 @@ struct ContentView: View {
                 },
                 exportPDF: exportPDF,
                 exportPNG: exportPNG,
+                exportCalendar: exportCalendar,
                 printTimeline: printTimeline,
                 toggleFocus: { isFocusMode.toggle() },
                 resetZoom: { withAnimation(.snappy) { zoom = 1 } },
@@ -349,12 +350,20 @@ struct ContentView: View {
     private func createEvent(fromText text: String, droppedOn day: Day) {
         isParsingDrop = true
         Task {
-            let event = await EventDrop.event(fromText: text, droppedOn: day)
+            let events = await EventDrop.events(fromText: text, droppedOn: day)
             await MainActor.run {
                 isParsingDrop = false
-                insertEvent(event)
+                insertEvents(events)
             }
         }
+    }
+
+    /// One dropped event opens for editing; several (a calendar file) are
+    /// just added, in one undo step.
+    private func insertEvents(_ events: [TimelineEvent]) {
+        if events.count == 1 { return insertEvent(events[0]) }
+        closeEditor()
+        document.update(document.config.adding(events), undoManager: undoManager)
     }
 
     /// Insert an event in chronological order and open it for editing.
@@ -397,6 +406,19 @@ struct ContentView: View {
                 for: document.config,
                 includeGenerated: generatedCheckbox.state == .on
             ).write(to: url)
+        } catch {
+            presentError(error)
+        }
+    }
+
+    private func exportCalendar() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.ics]
+        panel.nameFieldStringValue = suggestedName(extension: "ics")
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try Exporter.icsData(for: document.config).write(to: url)
         } catch {
             presentError(error)
         }

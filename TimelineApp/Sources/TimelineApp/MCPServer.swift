@@ -216,13 +216,14 @@ enum MCPServer {
         [
             "name": "render_timeline",
             "description": """
-                Render a timeline to PNG or PDF (by output extension). PNG \
-                renders are also returned inline so you can see the result.
+                Render a timeline to PNG or PDF, or export its events as an \
+                .ics calendar file (by output extension). PNG renders are \
+                also returned inline so you can see the result.
                 """,
             "inputSchema": objectSchema(
                 properties: [
                     "path": ["type": "string"],
-                    "output_path": ["type": "string", "description": "Destination .png or .pdf path."],
+                    "output_path": ["type": "string", "description": "Destination .png, .pdf or .ics path."],
                     "dark": ["type": "boolean", "description": "Dark appearance (PNG only)."],
                 ],
                 required: ["path", "output_path"]),
@@ -468,9 +469,12 @@ enum MCPServer {
         let dark = args["dark"] as? Bool ?? false
 
         do {
-            if output.pathExtension.lowercased() == "png" {
+            switch output.pathExtension.lowercased() {
+            case "png":
                 try Exporter.writePNG(for: config, to: output, dark: dark)
-            } else {
+            case "ics":
+                try Exporter.icsData(for: config).write(to: output)
+            default:
                 try Exporter.pdfData(for: config).write(to: output)
             }
         } catch {
