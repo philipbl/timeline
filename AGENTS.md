@@ -24,7 +24,11 @@ mention it are historical.
   click-an-empty-day-to-add and tentative events and drew the canvas
   directly instead of as a bitmap (~430–770 MB → ~96 MB). `main` is the
   release branch.
-- iPad and iPhone app in progress on `feature/shared-core` (unreleased,
+- Unreleased on `main` since v2.4.0 (Mac): no extra Untitled window beside
+  restored documents, every timeline at the same scale at 100%, find
+  scrolls to the event and closes the editor, no wobble when the canvas
+  fits, new timelines span three weeks from today at 21 days per row.
+- iPad and iPhone app on `main` (unreleased, not distributed yet,
   version 0.1, bundle ID `com.philipbl.timeline.ios`, device family 1,2).
   iPhone: rows show as many days as fit at full size (`rowDays` in the
   renderer, ~9 portrait / ~20 landscape; the document's days per row is
@@ -48,8 +52,10 @@ mention it are historical.
   code, and the sandbox limits paths to the app's folder — App Intents
   would be the way), auto-scroll while dragging near an edge, finger-sized
   hit slop (bar ends use the Mac's 8pt handles, scaled by zoom). iCloud:
-  documents in iCloud Drive work through the document browser; not yet
-  tried on a device.
+  documents in iCloud Drive work through the document browser, on devices
+  too (version conflicts resolved on open, newest wins). On iPhone,
+  Timeline Settings still shows the document's days per row, not the
+  fewer the phone shows.
 - Deferred ideas (discussed, not built): drag across empty days to create a
   range event; a hover cue showing which day a click would add.
 - Known gaps: no VoiceOver on the Mac canvas (one flat drawing — biggest
