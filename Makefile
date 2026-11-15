@@ -85,3 +85,6 @@ icon:
 		sips -z $$d $$d /tmp/icon_1024.png --out /tmp/AppIcon.iconset/icon_$${s}x$${s}@2x.png >/dev/null; \
 	done
 	iconutil -c icns /tmp/AppIcon.iconset -o TimelineApp/AppIcon.icns
+	# iPad app icon: same artwork, full-bleed and opaque (iOS rounds it)
+	cd TimelineApp && swift scripts/make_icon.swift --full-bleed \
+		../TimelineiOS/Timeline/Assets.xcassets/AppIcon.appiconset/AppIcon.png

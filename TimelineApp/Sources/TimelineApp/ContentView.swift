@@ -1,6 +1,8 @@
 import AppKit
 import PDFKit
 import SwiftUI
+import TimelineCore
+import TimelineUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {
@@ -345,26 +347,11 @@ struct ContentView: View {
     /// parser fills the name/dates; if it finds no date, the event lands on
     /// the day under the drop point. Opens the new event for editing.
     private func createEvent(fromText text: String, droppedOn day: Day) {
-        // Calendar drops (Fantastical, Calendar) arrive as iCalendar — parse
-        // the SUMMARY/DTSTART/DTEND directly, no natural-language guessing.
-        if text.contains("BEGIN:VEVENT"), let parsed = EventParser.parseICS(text) {
-            insertEvent(
-                TimelineEvent(
-                    name: parsed.name, start: parsed.start, end: parsed.end))
-            return
-        }
-
         isParsingDrop = true
         Task {
-            let parsed = await EventIntelligence.parse(text, relativeTo: .today())
+            let event = await EventDrop.event(fromText: text, droppedOn: day)
             await MainActor.run {
                 isParsingDrop = false
-                let event =
-                    parsed.map {
-                        TimelineEvent(name: $0.name, start: $0.start, end: $0.end)
-                    } ?? TimelineEvent(
-                        name: text.trimmingCharacters(in: .whitespacesAndNewlines),
-                        start: day)
                 insertEvent(event)
             }
         }

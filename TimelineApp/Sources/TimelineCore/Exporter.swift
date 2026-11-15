@@ -1,18 +1,19 @@
-import AppKit
 import CoreGraphics
 import Foundation
+import ImageIO
 import UniformTypeIdentifiers
 
-enum Exporter {
-    enum ExportError: LocalizedError {
+/// PDF and PNG output, shared by the Mac and iPad apps.
+public enum Exporter {
+    public enum ExportError: LocalizedError {
         case contextCreationFailed
 
-        var errorDescription: String? { "Could not create a graphics context." }
+        public var errorDescription: String? { "Could not create a graphics context." }
     }
 
     /// Paged, paper-style PDF — same as the Python CLI output, title
     /// repeated on every page.
-    static func pdfData(
+    public static func pdfData(
         for config: TimelineConfig, includeGenerated: Bool = false
     ) throws -> Data {
         let renderer = TimelineRenderer(
@@ -35,7 +36,7 @@ enum Exporter {
 
     /// Bitmap of the continuous (title-once) layout for the live preview.
     /// Scale chosen by the caller to match the current zoom level.
-    static func continuousImage(
+    public static func continuousImage(
         for config: TimelineConfig, theme: TimelineRenderer.Theme,
         background: CGColor? = nil, scale: CGFloat = 2, showToday: Bool = false
     ) -> CGImage? {
@@ -64,23 +65,11 @@ enum Exporter {
     }
 
     /// Background hex used by dark renders (preview canvas and dark PNG).
-    static let darkBackgroundHex = "#1B1B20"
-
-    /// PNG export: one continuous image, title once.
-    /// Scale 1 = 72 dpi, 2 = 144 dpi, 4 = 288 dpi.
-    static func writePNG(
-        for config: TimelineConfig, to url: URL, scale: CGFloat = 2,
-        includeGenerated: Bool = false, dark: Bool = false
-    ) throws {
-        let data = try pngData(
-            for: config, scale: scale,
-            includeGenerated: includeGenerated, dark: dark)
-        try data.write(to: url)
-    }
+    public static let darkBackgroundHex = "#1B1B20"
 
     /// Rendered PNG as in-memory data — for Share and drag-and-drop, which
     /// produce the bytes lazily (only when a destination is chosen).
-    static func pngData(
+    public static func pngData(
         for config: TimelineConfig, scale: CGFloat = 2,
         includeGenerated: Bool = false, dark: Bool = false
     ) throws -> Data {
@@ -100,7 +89,7 @@ enum Exporter {
 
         ctx.scaleBy(x: scale, y: scale)
         ctx.setFillColor(
-            dark ? TimelineRenderer.cg(darkBackgroundHex) : .white)
+            TimelineRenderer.cg(dark ? darkBackgroundHex : "#FFFFFF"))
         ctx.fill(CGRect(origin: .zero, size: size))
         ctx.setShouldAntialias(true)
         ctx.setShouldSmoothFonts(true)
@@ -109,42 +98,18 @@ enum Exporter {
         guard let image = ctx.makeImage() else {
             throw ExportError.contextCreationFailed
         }
-        let rep = NSBitmapImageRep(cgImage: image)
-        rep.size = size  // points, so the PNG reports its dpi correctly
-        guard let data = rep.representation(using: .png, properties: [:]) else {
+        // DPI from the scale, so the PNG reports its point size correctly
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+                  data as CFMutableData, UTType.png.identifier as CFString, 1, nil)
+        else { throw ExportError.contextCreationFailed }
+        CGImageDestinationAddImage(
+            destination, image,
+            [kCGImagePropertyDPIWidth: 72 * scale, kCGImagePropertyDPIHeight: 72 * scale]
+                as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else {
             throw ExportError.contextCreationFailed
         }
-        return data
-    }
-
-    /// Mean per-channel difference between two PNGs, as a percentage.
-    /// Returns nil if either image fails to load or sizes differ.
-    static func imageDifferencePercent(_ urlA: URL, _ urlB: URL) -> Double? {
-        func pixels(_ url: URL) -> (data: [UInt8], width: Int, height: Int)? {
-            guard let image = NSImage(contentsOf: url)?
-                .cgImage(forProposedRect: nil, context: nil, hints: nil)
-            else { return nil }
-            let width = image.width
-            let height = image.height
-            var data = [UInt8](repeating: 0, count: width * height * 4)
-            guard let ctx = CGContext(
-                data: &data, width: width, height: height,
-                bitsPerComponent: 8, bytesPerRow: width * 4,
-                space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            else { return nil }
-            ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-            return (data, width, height)
-        }
-
-        guard let a = pixels(urlA), let b = pixels(urlB),
-              a.width == b.width, a.height == b.height
-        else { return nil }
-
-        var total: UInt64 = 0
-        for i in 0..<a.data.count {
-            total += UInt64(abs(Int(a.data[i]) - Int(b.data[i])))
-        }
-        return Double(total) / Double(a.data.count) / 255 * 100
+        return data as Data
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import TimelineCore
 
 /// App-level preferences (⌘,). Document-level settings (title, dates,
 /// palette, holidays…) live in the per-document toolbar popover; this is for

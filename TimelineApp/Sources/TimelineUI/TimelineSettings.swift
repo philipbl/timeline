@@ -1,12 +1,17 @@
 import SwiftUI
+import TimelineCore
 
 /// Popover content for document-level settings: title, date range,
 /// days-per-row, shading, and palette. Replaces the old sidebar's
 /// "Timeline" section in the canvas-first redesign.
-struct TimelineSettings: View {
+public struct TimelineSettings: View {
     @Binding var config: TimelineConfig
 
-    var body: some View {
+    public init(config: Binding<TimelineConfig>) {
+        self._config = config
+    }
+
+    public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Timeline")
                 .font(.headline)
@@ -43,32 +48,16 @@ struct TimelineSettings: View {
             Toggle("Shade weekends", isOn: $config.shadeWeekends)
             Toggle("Shade holidays", isOn: $config.shadeHolidays)
 
-            Picker(
-                "Colors",
-                selection: Binding(
-                    get: {
-                        config.customPalette != nil
-                            ? "custom" : (config.paletteName
-                                ?? TimelineRenderer.palettes[0].name)
-                    },
-                    set: { name in
-                        if name == "custom" {
-                            config.customPalette =
-                                TimelineRenderer.effectivePalette(for: config)
-                        } else {
-                            config.customPalette = nil
-                            config.paletteName =
-                                name == TimelineRenderer.palettes[0].name ? nil : name
-                        }
-                    })
-            ) {
-                ForEach(TimelineRenderer.palettes, id: \.name) { palette in
-                    Text(palette.name.capitalized).tag(palette.name)
-                }
-                Divider()
-                Text("Custom").tag("custom")
+            // A menu Picker on iOS shows only its value, not its label
+            #if os(iOS)
+            HStack {
+                Text("Colors")
+                Spacer()
+                palettePicker
             }
-            .pickerStyle(.menu)
+            #else
+            palettePicker
+            #endif
 
             if config.customPalette != nil {
                 CustomPaletteEditor(
@@ -82,9 +71,40 @@ struct TimelineSettings: View {
             holidaysSection
         }
         .toggleStyle(.switch)
+        #if os(macOS)
         .controlSize(.small)
-        .padding(14)
-        .frame(width: 300)
+        #endif
+        .padding(popoverPadding)
+        .popoverFrame()
+    }
+
+    private var palettePicker: some View {
+        Picker(
+            "Colors",
+            selection: Binding(
+                get: {
+                    config.customPalette != nil
+                        ? "custom" : (config.paletteName
+                            ?? TimelineRenderer.palettes[0].name)
+                },
+                set: { name in
+                    if name == "custom" {
+                        config.customPalette =
+                            TimelineRenderer.effectivePalette(for: config)
+                    } else {
+                        config.customPalette = nil
+                        config.paletteName =
+                            name == TimelineRenderer.palettes[0].name ? nil : name
+                    }
+                })
+        ) {
+            ForEach(TimelineRenderer.palettes, id: \.name) { palette in
+                Text(palette.name.capitalized).tag(palette.name)
+            }
+            Divider()
+            Text("Custom").tag("custom")
+        }
+        .pickerStyle(.menu)
     }
 
     /// Add/edit/remove custom holidays (US federal holidays and weekends are

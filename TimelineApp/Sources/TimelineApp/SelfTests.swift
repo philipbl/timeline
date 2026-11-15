@@ -5,6 +5,9 @@
 #if DEBUG
 
 import Foundation
+import ImageIO
+import TimelineCore
+import TimelineUI
 
 private var currentTest = ""
 private var failureCount = 0
@@ -477,6 +480,98 @@ enum SelfTests {
             expect(renderer.dayColumn(at: CGPoint(x: x2, y: renderer.canvasSize.height)) == nil)
             expect(renderer.dayColumn(at: CGPoint(x: x2, y: 1)) == nil)
         }
+        test("fullRowWidthMatchesAFullTimeline") {
+            // 10 days fit one row: narrow canvas, full-row width for zoom
+            let short = TimelineRenderer(
+                config: makeConfig(end: "2026-06-17", events: []), layout: .continuous)
+            let full = TimelineRenderer(
+                config: makeConfig(end: "2026-07-07", events: []), layout: .continuous)
+            expect(short.canvasSize.width < full.canvasSize.width)
+            expect(short.fullRowWidth == full.canvasSize.width)
+            expect(full.fullRowWidth == full.canvasSize.width)
+            // Same with an explicit days_per_row
+            var config = makeConfig(end: "2026-06-10", events: [])
+            config.daysPerRow = 7
+            let week = TimelineRenderer(config: config, layout: .continuous)
+            config.timelineEnd = Day(string: "2026-07-07")
+            expect(week.fullRowWidth
+                == TimelineRenderer(config: config, layout: .continuous).canvasSize.width)
+        }
+        test("eventSearchMatchesNameAndNotes") {
+            var a = point("Dentist", "2026-06-10")
+            a.notes = "bring forms"
+            let b = point("Lunch", "2026-06-11")
+            expect(TimelineEvent.matching("dent", in: [a, b]).map(\.name) == ["Dentist"])
+            expect(TimelineEvent.matching("FORMS", in: [a, b]).map(\.name) == ["Dentist"])
+            expect(TimelineEvent.matching("  ", in: [a, b]).isEmpty)
+        }
+        test("newTimelineIsThreeWeeksFromTodayInOneRow") {
+            let starter = TimelineConfig.starter()
+            expect(starter.timelineStart == .today())
+            expect(starter.timelineStart.map { $0.days(until: starter.timelineEnd!) } == 20)
+            let rows = TimelineRenderer(config: starter, layout: .continuous).rows
+            expect(rows.count == 1 && rows[0].numDays == 21)
+        }
+        test("rowDaysNarrowsRowsOnlyWhenFewer") {
+            let config = makeConfig(end: "2026-07-07", events: [point("Dentist", "2026-06-10")])
+            let normal = TimelineRenderer(config: config, layout: .continuous)
+            let phone = TimelineRenderer(config: config, layout: .continuous, rowDays: 9)
+            expect(phone.rows.allSatisfy { $0.numDays <= 9 } && phone.rows.count > normal.rows.count)
+            expect(phone.dayWidth == 30 && phone.fullRowWidth == 54 + 8 * 30 + 54)
+            let wide = TimelineRenderer(config: config, layout: .continuous, rowDays: 99)
+            expect(wide.rows.count == normal.rows.count && wide.dayWidth == normal.dayWidth)
+        }
+        test("spokenDetailsListDatesFlagsAndNotes") {
+            var trip = span("Trip", "2026-06-25", "2026-07-03")
+            trip.important = true
+            trip.notes = "pack light"
+            let parts = trip.spokenDetails.components(separatedBy: ", ")
+            expect(parts.count == 3 && parts[0].contains(" to "))
+            expect(parts.dropFirst() == ["important", "pack light"])
+            expect(!point("Dentist", "2026-06-10").spokenDetails.contains(","))
+        }
+        test("pickUpShapesCoverTheGrabbedPart") {
+            let bar = span("Trip", "2026-06-25", "2026-07-03")  // spans two rows
+            let dot = point("Dentist", "2026-06-10")
+            let config = makeConfig(end: "2026-07-07", events: [bar, dot])
+            let r = TimelineRenderer(config: config, layout: .continuous)
+            let dotShapes = r.pickUpShapes(for: dot.id, part: .whole)
+            let marker = r.eventLayouts().first { $0.id == dot.id }!.marker
+            expect(dotShapes.count == 1 && dotShapes[0].contains(marker))
+            expect(r.pickUpShapes(for: bar.id, part: .whole).count == 2)  // a segment per row
+            let start = r.pickUpShapes(for: bar.id, part: .start)
+            let end = r.pickUpShapes(for: bar.id, part: .end)
+            expect(start.count == 1 && end.count == 1)
+            expect(start[0].minY > end[0].minY)  // first row is higher (bottom-left origin)
+            expect(start[0].width == 14 && end[0].width == 14)
+        }
+        test("eventLayoutsCoverMarkersInTimeOrder") {
+            let bar = span("Trip", "2026-06-25", "2026-07-03")  // spans two rows
+            let dot = point("Dentist", "2026-06-10")
+            let unnamed = point("", "2026-06-12")
+            let config = makeConfig(end: "2026-07-07", events: [bar, dot, unnamed])
+            let layouts = TimelineRenderer(config: config, layout: .continuous).eventLayouts()
+            expect(layouts.map(\.id) == [dot.id, bar.id])  // unnamed isn't drawn
+            for layout in layouts {
+                expect(layout.frame.insetBy(dx: -1, dy: -1).contains(layout.marker))
+                expect(layout.frame.height > 14)  // marker plus label
+            }
+        }
+        test("editorAnchorAtMarkerAndForUnnamed") {
+            let named = point("A", "2026-06-10")
+            let unnamed = point("", "2026-07-02")  // not drawn, not laid out
+            let config = makeConfig(end: "2026-07-07", events: [named, unnamed])
+            let renderer = TimelineRenderer(config: config, layout: .continuous)
+            let x2 = renderer.leftMargin + 2 * renderer.dayWidth
+            // Named: at its dot, from the axis up past the label
+            let a = renderer.editorAnchor(for: named.id)
+            expect(a?.minX == x2 && a?.minY == renderer.rows[0].baselineY)
+            expect((a?.height ?? 0) > renderer.eventBaseOffset)
+            // Unnamed: its day on row 2, up to the lowest label slot
+            let b = renderer.editorAnchor(for: unnamed.id)
+            expect(b?.minX == x2 && b?.minY == renderer.rows[1].baselineY)
+            expect(renderer.editorAnchor(for: UUID()) == nil)
+        }
         test("hitTestFindsBarEnds") {
             let bar = span("Bar", "2026-06-13", "2026-06-16")
             let config = makeConfig(end: "2026-06-22", events: [bar])
@@ -822,6 +917,17 @@ enum SelfTests {
             let data = try Exporter.pdfData(for: config)
             expect(data.count > 0)
             expect(data.prefix(4) == Data("%PDF".utf8))
+        }
+        test("pngExportSizeAndDPI") {
+            let config = makeConfig(end: "2026-07-07", events: [point("A", "2026-06-18")])
+            let data = try Exporter.pngData(for: config, scale: 2)
+            let size = TimelineRenderer(config: config, layout: .continuous).canvasSize
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil)
+                    as? [CFString: Any]
+            else { return expect(false) }
+            expect(props[kCGImagePropertyPixelWidth] as? Int == Int(size.width * 2))
+            expect(props[kCGImagePropertyDPIWidth] as? Double == 144)
         }
 
         if failureCount == 0 {

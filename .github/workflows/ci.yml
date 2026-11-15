@@ -14,6 +14,10 @@ jobs:
       - name: Build
         run: cd TimelineApp && swift build
 
+      # Also builds TimelineCore/TimelineUI for iOS, so AppKit can't creep in
+      - name: Build iPad app
+        run: xcodebuild -project TimelineiOS/Timeline.xcodeproj -scheme Timeline -destination 'generic/platform=iOS Simulator' build -quiet CODE_SIGNING_ALLOWED=NO
+
       - name: Run tests
         run: TimelineApp/.build/debug/TimelineApp --self-test
 

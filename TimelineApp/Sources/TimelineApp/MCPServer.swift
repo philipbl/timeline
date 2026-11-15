@@ -1,4 +1,5 @@
 import Foundation
+import TimelineCore
 
 /// Minimal MCP (Model Context Protocol) server over stdio, so Claude can
 /// create timelines, manage events, and render previews. Run with

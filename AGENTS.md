@@ -1,14 +1,18 @@
 # Timeline — project guide
 
-Native SwiftUI macOS app for `.timeline` documents (plain YAML). Renders visual
-timelines (dots for single days, bars for ranges) to a live canvas, PDF, PNG,
-print, and Quick Look. Also ships an MCP server and Claude plugin. GPLv3,
+Native SwiftUI macOS app (and an iPad/iPhone app in progress) for `.timeline`
+documents (plain YAML). Renders visual timelines (dots for single days, bars
+for ranges) to a live canvas, PDF, PNG, print, and Quick Look. Also ships an MCP server and Claude plugin. GPLv3,
 public at github.com/philipbl/timeline.
 
-Toolchain: Swift Package Manager only (no Xcode project) — Command Line Tools,
-Swift 6.x, macOS 26 SDK; deployment target macOS 14. Package is in
-`TimelineApp/` (dependencies: Yams, and llama.cpp as a prebuilt
-`binaryTarget` xcframework pinned to a release — no Xcode/Metal compile).
+Toolchain: the Mac app is Swift Package Manager only — Command Line Tools are
+enough — Swift 6.x, macOS 26 SDK; deployment targets macOS 14 / iOS 17 (the
+package) / iPadOS 18 (the iPad app, for `UIGestureRecognizerRepresentable`).
+Package is in `TimelineApp/` (dependencies: Yams, and llama.cpp as a prebuilt
+`binaryTarget` xcframework pinned to a release — no Xcode/Metal compile). The
+iPad app is the one Xcode project, `TimelineiOS/Timeline.xcodeproj` (needs
+Xcode), a thin app target over the package's `TimelineCore` and `TimelineUI`
+products.
 The old Python/ReportLab CLI (`timeline.py`) is gone; renderer comments that
 mention it are historical.
 
@@ -20,9 +24,42 @@ mention it are historical.
   click-an-empty-day-to-add and tentative events and drew the canvas
   directly instead of as a bitmap (~430–770 MB → ~96 MB). `main` is the
   release branch.
+- Unreleased on `main` since v2.4.0 (Mac): no extra Untitled window beside
+  restored documents, every timeline at the same scale at 100%, find
+  scrolls to the event and closes the editor, no wobble when the canvas
+  fits, new timelines span three weeks from today at 21 days per row.
+- iPad and iPhone app on `main` (unreleased, not distributed yet,
+  version 0.1, bundle ID `com.philipbl.timeline.ios`, device family 1,2).
+  iPhone: rows show as many days as fit at full size (`rowDays` in the
+  renderer, ~9 portrait / ~20 landscape; the document's days per row is
+  unchanged), popovers become content-fitted sheets (`popoverFrame()`), and
+  the toolbar puts New Event before Share/Settings because items in the "…"
+  overflow lose a Menu's primary action. Works: document
+  browser (Files / On My iPad › Timeline), the canvas (vector drawing of
+  the visible part, pinch zoom 100–300% saved per document, light/dark), tap
+  an event to edit in a popover, tap an empty day to add, + with quick add
+  (long-press + to paste an event), timeline settings, undo/redo buttons,
+  press-and-hold then drag to move an event or resize a bar end (one undo
+  step; a plain drag scrolls), share PDF/image, print, copy image, drop
+  text or calendar events on the canvas, Find Event (behind a magnifying
+  glass), a glow/knob showing what a hold picked up, a colorful browser
+  screen,
+  hardware-keyboard shortcuts (`Commands.swift`), app settings in the
+  Settings app (`Settings.bundle`), thumbnails in Files, VoiceOver (one
+  element per event). Not built yet: image import (Gemma left out: the
+  pinned llama.cpp build has no Simulator slice and the model is 5 GB),
+  `timeline://` links (iOS can't open a document in a DocumentGroup from
+  code, and the sandbox limits paths to the app's folder — App Intents
+  would be the way), auto-scroll while dragging near an edge, finger-sized
+  hit slop (bar ends use the Mac's 8pt handles, scaled by zoom). iCloud:
+  documents in iCloud Drive work through the document browser, on devices
+  too (version conflicts resolved on open, newest wins). On iPhone,
+  Timeline Settings still shows the document's days per row, not the
+  fewer the phone shows.
 - Deferred ideas (discussed, not built): drag across empty days to create a
   range event; a hover cue showing which day a click would add.
-- Known gaps: no VoiceOver (the canvas is one flat bitmap — biggest gap); no
+- Known gaps: no VoiceOver on the Mac canvas (one flat drawing — biggest
+  gap; the iPad's per-event elements from `eventLayouts()` would carry over); no
   `.ics` export; no canvas keyboard navigation or multi-select; no
   `LSApplicationCategoryType` in `Info.plist`.
 
@@ -33,8 +70,16 @@ make app        # assemble + sign build/Timeline.app (also runs lsregister)
 make run-app    # build + launch
 make test       # in-binary self-test suite (TimelineApp --self-test, debug only)
 make docs       # regenerate docs/*.png golden images (CI compares against these)
-make icon       # regenerate AppIcon.icns / DocIcon.icns (make doc-icon) from scripts/
+make icon       # regenerate AppIcon.icns (+ the iPad's full-bleed AppIcon.png) / DocIcon.icns (make doc-icon) from scripts/
+# iPad app for the Simulator (also builds TimelineCore/TimelineUI for iOS; CI runs this)
+xcodebuild -project TimelineiOS/Timeline.xcodeproj -scheme Timeline \
+  -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
 ```
+
+On a device: open `TimelineiOS/Timeline.xcodeproj`, pick a team under
+Signing & Capabilities, run. Files in the app's sources folder
+(`TimelineiOS/Timeline/`) join the target automatically (synchronized folder),
+so adding one doesn't touch the project file.
 
 There is no XCTest/swift-testing (no Xcode). Tests live in `SelfTests.swift` and
 run via `--self-test`; add one `test("…")` per behavior. Other CLI modes of the
@@ -57,7 +102,35 @@ synthetic mouse/keyboard events (it misfires on the maintainer's live
 session) — have the maintainer try the interaction. Quitting/relaunching
 Timeline closes every open document window, so ask first.
 
+The iPad app is different: the Simulator is isolated, so drive it yourself
+(build with `-destination 'platform=iOS Simulator,id=<udid>'`, install and
+launch, tap, screenshot). Injected taps on switches need a ~0.15 s press; a
+bare tap can miss. Drop a test document into the app's folder with
+`cp x.timeline "$(xcrun simctl get_app_container <udid> com.philipbl.timeline.ios data)/Documents/"`.
+
 ## Architecture
+
+Three layers:
+
+- `Sources/TimelineCore` (library: `TimelineRenderer`, `Models`, `ConfigYAML`,
+  `USHolidays`, `EventParser`, `Exporter`): no AppKit or SwiftUI; used by the Mac app,
+  both Quick Look extensions and the iPad app.
+- `Sources/TimelineUI` (library: `TimelineDocument`, `EventEditor`,
+  `EditorControls`, `TimelineSettings`, `EventIntelligence`, `Sharing`,
+  `EventDrop`): SwiftUI shared
+  by the Mac and iPad apps. Platform differences are `#if os(macOS)` inside
+  these files (iOS: native switches, regular-size controls, 360pt popovers).
+- `Sources/TimelineApp` (the Mac app) and `TimelineiOS/Timeline` (the iPad
+  app: `TimelineiOSApp`, `DocumentView` — toolbar and editor state mirroring
+  `ContentView`'s — `TimelineCanvas` — a transparent SwiftUI scroll view
+  taking taps, pinch and drops over a view behind it that draws the visible
+  part of the canvas — `Commands`, and `Settings.bundle`; plus a
+  `TimelineThumbnail` extension target compiling the Mac's
+  `ThumbnailProvider.swift`).
+
+Anything used across modules is `public` (the iPad project is outside the
+package, so `package` access can't reach it). Structs the apps create need an
+explicit `public init`, because synthesized memberwise inits are internal.
 
 | File | Role |
 |---|---|
@@ -83,8 +156,9 @@ Timeline closes every open document window, so ask first.
 | `Main.swift` | Entry point: CLI modes, else the SwiftUI app. |
 
 Quick Look targets (`Sources/TimelineQuickLook`, `Sources/TimelineThumbnail`)
-build from **symlinks** to `Models`, `ConfigYAML`, `TimelineRenderer`,
-`USHolidays`. Plugin: `.claude-plugin/` (plugin + marketplace), `.mcp.json` →
+depend on `TimelineCore`; check them headlessly with
+`qlmanage -x -t -s 512 -o <dir> example.timeline` (without `-x` it hangs).
+Plugin: `.claude-plugin/` (plugin + marketplace), `.mcp.json` →
 `bin/timeline-mcp.sh`, `skills/timeline/SKILL.md`.
 
 ## `.timeline` format
@@ -101,13 +175,19 @@ tentative → hollow ring / dashed bar over a faint tint, italic label dimmed by
 Unnamed events aren't drawn and take no palette slot (palette colors are
 assigned chronologically).
 
-**Adding an event field** touches: `Models`, `ConfigYAML` (parse + serialize),
+**Adding an event field** touches: `Models` (property + `TimelineEvent`'s `public init`), `ConfigYAML` (parse + serialize),
 `EventEditor`, `MCPServer` (`add_events` + `update_event` schemas and
 handlers), `DeepLink`, renderer, `README.md`, `skills/timeline/SKILL.md`, and
 the YAML/MCP round-trip tests in `SelfTests`.
 
 ## Canvas interactions
 
+- Zoom 100% fits a **full row** to the window (`TimelineRenderer.fullRowWidth`),
+  not the canvas's actual width, so every timeline shows at the same scale;
+  one shorter than a row sits centered instead of stretching. Same on iPad;
+  on iPhone a "row" is the narrower one that fits at full size. No bounce
+  when the canvas fits (`scrollBounceBehavior(.basedOnSize, axes:)` — the
+  default axes are vertical only).
 - Click an event → editor popover on the canvas. Drag an event to move it;
   drag a bar end to resize (one undo step per drag).
 - Click empty space in a row's band (label area above the axis through the
@@ -148,6 +228,51 @@ the YAML/MCP round-trip tests in `SelfTests`.
   CoreAnimation hold ~3 copies, which reached 430–770 MB for a year-long
   timeline. `drawPage` skips rows outside the clip so tile redraws stay
   cheap. Measure with `footprint <pid>`.
+- iPad canvas drawing: not a `CATiledLayer` inside the scroll view — it
+  draws tiles on a background thread whose Core Animation commits can lay
+  out UIKit windows off the main thread (crashed when the keyboard
+  animated). A plain view behind the scroll view draws the visible rect
+  from `onScrollGeometryChange`'s offset (~2 ms a frame).
+- iPad scroll-to: `ScrollViewReader.scrollTo` in the 2-axis scroll view
+  centered the whole canvas (it centers the ForEach element's frame, which
+  `.position` stretches); `ScrollPosition.scrollTo(point:)` with a computed,
+  clamped center works. Scroll after the search keyboard has gone: its
+  inset changing resets the offset.
+- iPad popovers: focus set in `onAppear` is dropped on a device while the
+  popover animates in (the Simulator keeps it, so it looks fine there);
+  `EventEditor` waits ~0.4 s on iOS. A plain write to an open document's
+  file isn't picked up on iPad (only coordinated writes, as iCloud makes,
+  might be) — no file watcher there yet.
+- The document browser screen is a `DocumentGroupLaunchScene`; the system
+  picks its title color (a foreground style on the title is ignored).
+- iCloud conflicts: when two devices save a document before syncing, iOS
+  holds it back until the conflict is resolved, and DocumentGroup has no UI
+  for that — the document loads, even appears to SwiftUI, but never shows,
+  and New Document greys out. `DocumentView` keeps the newest version on
+  open. Check a Mac copy with `NSFileVersion.unresolvedConflictVersionsOfItem`.
+- Find's magnifier is a toolbar button that adds the `.searchable` field on
+  a background view; iPadOS 26's `.searchToolbarBehavior(.minimize)` logs an
+  Auto Layout "exceeds internal limits" warning whenever a document opens.
+- iPadOS refuses programmatic `UIPasteboard` reads from a button; pasting
+  an event uses `PasteButton`. The Simulator has no VoiceOver, and SwiftUI
+  builds no accessibility tree without it — check VoiceOver on a device.
+- iPad canvas: SwiftUI's `LongPressGesture().sequenced(before: DragGesture())`
+  on ScrollView content stops the ScrollView scrolling at all, even as a
+  `simultaneousGesture` (iPadOS 27). The hold-to-drag is a UIKit
+  `UILongPressGestureRecognizer` via `UIGestureRecognizerRepresentable`
+  instead: it fails when the finger moves early, so swipes scroll, and it
+  reports `.cancelled`, which ends the drag (closing its undo step).
+- Launch: SwiftUI's DocumentGroup opens an untitled window by itself and
+  ignores `applicationShouldOpenUntitledFile`, so restored documents got an
+  extra Untitled. On macOS 15+ the scene's launch window is suppressed
+  (`TimelineAppMain`; `TimelineAppMainLegacy` keeps macOS 14) and
+  `applicationDidFinishLaunching` opens the new document only for the
+  "open application" Apple event with nothing restored
+  (`launchIsDefaultUserInfoKey` is useless: false even for a plain launch).
+  Test launch behavior with a throwaway copy (own bundle ID, LSHandlerRank
+  None, no PlugIns) started via `open -a`: a binary run from Terminal gets
+  no launch event, and a force-killed copy has its windows restored by
+  macOS on the next launch, so have it quit itself.
 - No double-click handler on the canvas: pairing it with single-click delays
   every click ~0.3 s.
 - In Swift, `"\r\n"` is a **single Character** — split lines on `\.isNewline`,

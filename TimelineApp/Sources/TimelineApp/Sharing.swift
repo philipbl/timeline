@@ -1,34 +1,14 @@
 import AppKit
 import SwiftUI
+import TimelineCore
+import TimelineUI
 import UniformTypeIdentifiers
 
-/// A lazily-rendered PNG of a timeline, for ShareLink and drag-and-drop.
-/// The bytes are produced only when a share destination or drop target
-/// actually asks for them, so constructing one is cheap.
-struct ShareableTimeline: Transferable {
-    let config: TimelineConfig
-    let title: String
-    let dark: Bool
-
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .png) { item in
-            try Exporter.pngData(for: item.config, scale: 2, dark: item.dark)
-        }
-        .suggestedFileName { $0.fileName }
-    }
-
+/// Mac drag-out of the exported PNG/PDF (the toolbar export buttons).
+extension ShareableTimeline {
     /// Tags drags from the export buttons, so Timeline's own canvas can
     /// refuse them instead of lighting up as a drop target.
     static let dragMarker = UTType(exportedAs: "com.philipbl.timeline.export-drag")
-
-    /// Extension-less base name; the system appends the type's extension.
-    var baseName: String {
-        let base = title.isEmpty ? "timeline" : title
-        return base.lowercased().replacingOccurrences(of: " ", with: "-")
-    }
-
-    /// Full file name with extension, for ShareLink's suggestedFileName.
-    var fileName: String { baseName + ".png" }
 
     /// An NSItemProvider that produces the PNG on demand, for `.onDrag`.
     func dragProvider() -> NSItemProvider {

@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TimelineCore
 
 /// Drives keyboard navigation for the find panel. A local key monitor lets
 /// ↑/↓ move the selection and Return open it even while the text field has
@@ -58,13 +59,7 @@ struct EventSearchPanel: View {
     @StateObject private var controller = SearchController()
     @FocusState private var focused: Bool
 
-    private var matches: [TimelineEvent] {
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !q.isEmpty else { return [] }
-        return events.filter {
-            $0.name.lowercased().contains(q) || $0.notes.lowercased().contains(q)
-        }
-    }
+    private var matches: [TimelineEvent] { TimelineEvent.matching(query, in: events) }
 
     var body: some View {
         VStack(spacing: 0) {

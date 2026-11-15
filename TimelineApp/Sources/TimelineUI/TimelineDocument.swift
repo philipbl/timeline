@@ -1,27 +1,28 @@
 import SwiftUI
+import TimelineCore
 import UniformTypeIdentifiers
 
 extension UTType {
     /// Our own document type (.timeline) so the app doesn't claim every
     /// YAML file on the system. The contents are still plain YAML.
-    static var timelineDocument: UTType {
+    public static var timelineDocument: UTType {
         UTType(exportedAs: "com.philipbl.timeline", conformingTo: .yaml)
     }
 }
 
 /// Reference document so edits can register undo: every change goes
 /// through update(_:undoManager:), giving ⌘Z/⇧⌘Z for free.
-final class TimelineDocument: ReferenceFileDocument {
-    typealias Snapshot = TimelineConfig
+public final class TimelineDocument: ReferenceFileDocument {
+    public typealias Snapshot = TimelineConfig
 
-    @Published var config: TimelineConfig
+    @Published public var config: TimelineConfig
 
     // .yaml stays openable (File > Open an existing events.yaml) but the
     // app only claims .timeline in Finder and always saves as .timeline
-    static var readableContentTypes: [UTType] { [.timelineDocument, .yaml] }
-    static var writableContentTypes: [UTType] { [.timelineDocument] }
+    public static var readableContentTypes: [UTType] { [.timelineDocument, .yaml] }
+    public static var writableContentTypes: [UTType] { [.timelineDocument] }
 
-    init() {
+    public init() {
         var starter = TimelineConfig.starter()
         // Apply the user's default palette (Settings ▸ New Documents).
         if let name = UserDefaults.standard.string(forKey: "defaultPalette"),
@@ -32,7 +33,7 @@ final class TimelineDocument: ReferenceFileDocument {
         config = starter
     }
 
-    init(configuration: ReadConfiguration) throws {
+    public init(configuration: ReadConfiguration) throws {
         guard let data = configuration.file.regularFileContents,
               let text = String(data: data, encoding: .utf8)
         else {
@@ -41,11 +42,11 @@ final class TimelineDocument: ReferenceFileDocument {
         config = try ConfigYAML.parse(text)
     }
 
-    func snapshot(contentType: UTType) throws -> TimelineConfig {
+    public func snapshot(contentType: UTType) throws -> TimelineConfig {
         config
     }
 
-    func fileWrapper(
+    public func fileWrapper(
         snapshot: TimelineConfig, configuration: WriteConfiguration
     ) throws -> FileWrapper {
         let text = ConfigYAML.serialize(snapshot)
@@ -53,7 +54,7 @@ final class TimelineDocument: ReferenceFileDocument {
     }
 
     /// Apply a change with undo support.
-    func update(_ newConfig: TimelineConfig, undoManager: UndoManager?) {
+    public func update(_ newConfig: TimelineConfig, undoManager: UndoManager?) {
         guard newConfig != config else { return }
         let old = config
         config = newConfig

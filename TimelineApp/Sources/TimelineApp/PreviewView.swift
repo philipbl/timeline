@@ -1,5 +1,7 @@
 import AppKit
 import SwiftUI
+import TimelineCore
+import TimelineUI
 import UniformTypeIdentifiers
 
 /// Live timeline canvas: the renderer draws vectors straight into a view
@@ -55,11 +57,14 @@ struct PreviewView: View {
         let dark = colorScheme == .dark
         let theme: TimelineRenderer.Theme = dark ? .dark : .light
         let canvasHex = dark ? "#1B1B20" : "#FAFAFC"
-        let canvas = TimelineRenderer(config: config, layout: .continuous).canvasSize
+        let renderer = TimelineRenderer(config: config, layout: .continuous)
+        let canvas = renderer.canvasSize
 
         GeometryReader { geo in
+            // 100% fits a full row to the window; shorter timelines share
+            // that scale (and sit centered) rather than filling the width
             let fitWidth = max(geo.size.width - 48, 200)
-            let displayWidth = fitWidth * zoom
+            let displayWidth = canvas.width * fitWidth * zoom / renderer.fullRowWidth
 
             ScrollViewReader { proxy in
             ScrollView([.vertical, .horizontal]) {
@@ -176,6 +181,7 @@ struct PreviewView: View {
                     minWidth: geo.size.width, minHeight: geo.size.height,
                     alignment: .top)
             }
+            .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])  // no wobble when it fits (100%)
             .onChange(of: scrollTarget) {
                 guard let id = scrollTarget else { return }
                 withAnimation { proxy.scrollTo(id, anchor: .center) }
@@ -241,41 +247,18 @@ struct PreviewView: View {
         }
     }
 
-    /// Rect spanning the edited event from its marker up to its label top,
-    /// centered on the marker, in bottom-left (canvas) coordinates — the
-    /// same origin as the popover's host view, so no fragile height-flip is
-    /// needed. The popover attaches above this rect or below it, clearing the
-    /// event's text either way (it flips downward on the top row).
+    /// The renderer's editor anchor, scaled, in bottom-left (canvas)
+    /// coordinates — the same origin as the popover's host view, so no
+    /// fragile height-flip is needed. The popover attaches above this rect
+    /// or below it (it flips downward on the top row).
     private func anchorRect(scale: CGFloat, canvas: CGSize) -> CGRect {
-        guard let id = editingEventID else { return .zero }
-        let renderer = TimelineRenderer(config: config, layout: .continuous)
-        for row in renderer.rows {
-            let placements = renderer.layoutEvents(
-                forRow: row.startDay, numDays: row.numDays)
-            guard let p = placements.first(where: { $0.event.id == id })
-            else { continue }
-            // labelY is the text baseline; the glyphs' visual top is only
-            // about the cap height above it (~0.8 * font size), not the full
-            // line box. Plus a few points of breathing room above the label.
-            let labelTopCanvas =
-                row.baselineY + (p.labelY ?? 0) + renderer.labelFontSize * 0.8 + 6
-            let yBottom = row.baselineY * scale
-            let yTop = labelTopCanvas * scale
-            return CGRect(
-                x: p.markerX * scale, y: yBottom,
-                width: 1, height: max(yTop - yBottom, 1))
-        }
-        // A click-added event isn't laid out until named: anchor at its day,
-        // clearing the lowest label slot so its name shows as it's typed.
-        guard let start = config.events.first(where: { $0.id == id })?.start,
-              let row = renderer.rows.last(where: { $0.startDay <= start })
+        guard let id = editingEventID,
+              let r = TimelineRenderer(config: config, layout: .continuous)
+                .editorAnchor(for: id)
         else { return .zero }
-        let x = renderer.leftMargin
-            + CGFloat(row.startDay.days(until: start)) * renderer.dayWidth
-        let height = renderer.eventBaseOffset + renderer.labelFontSize * 0.8 + 6
         return CGRect(
-            x: x * scale, y: row.baselineY * scale,
-            width: 1, height: height * scale)
+            x: r.minX * scale, y: r.minY * scale,
+            width: 1, height: max(r.height * scale, 1))
     }
 
     /// The canvas's drop target: like `onDrop(of:isTargeted:)`, but refuses
@@ -310,7 +293,7 @@ struct PreviewView: View {
         let day = TimelineRenderer(config: config, layout: .continuous).day(at: point)
 
         let dropText = {
-            loadText(from: provider) { text in
+            EventDrop.loadText(from: provider) { text in
                 guard let text,
                       !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 else { return }
@@ -335,42 +318,6 @@ struct PreviewView: View {
 
     /// Pull text out of a dropped item via several strategies: plain string,
     /// then attributed (RTF), then a URL's string.
-    private func loadText(
-        from provider: NSItemProvider, completion: @escaping (String?) -> Void
-    ) {
-        if provider.hasItemConformingToTypeIdentifier("com.apple.ical.ics") {
-            // Calendar apps (Fantastical, Calendar) drop an .ics event with
-            // no plain-text flavor; hand the raw iCalendar to the parser.
-            provider.loadDataRepresentation(
-                forTypeIdentifier: "com.apple.ical.ics"
-            ) { data, _ in
-                completion(data.flatMap { String(data: $0, encoding: .utf8) })
-            }
-        } else if provider.canLoadObject(ofClass: NSString.self) {
-            _ = provider.loadObject(ofClass: NSString.self) { obj, _ in
-                completion(obj as? String)
-            }
-        } else if provider.hasItemConformingToTypeIdentifier(UTType.rtf.identifier) {
-            // RTF (e.g. some calendar apps): decode to plain text.
-            provider.loadDataRepresentation(
-                forTypeIdentifier: UTType.rtf.identifier
-            ) { data, _ in
-                let string = data.flatMap {
-                    try? NSAttributedString(
-                        data: $0,
-                        options: [.documentType: NSAttributedString.DocumentType.rtf],
-                        documentAttributes: nil)
-                }?.string
-                completion(string)
-            }
-        } else if provider.canLoadObject(ofClass: NSURL.self) {
-            _ = provider.loadObject(ofClass: NSURL.self) { obj, _ in
-                completion((obj as? URL)?.absoluteString)
-            }
-        } else {
-            completion(nil)
-        }
-    }
 
     /// A point per event (its marker) in the image's coordinate space, each
     /// tagged with the event id, so ScrollViewReader can scroll to one.

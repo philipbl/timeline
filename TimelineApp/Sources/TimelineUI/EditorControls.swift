@@ -1,6 +1,53 @@
 import SwiftUI
+import TimelineCore
 
 /// Shared form controls used by the settings and event/holiday editors.
+
+/// Width and inset of the event editor and timeline settings popovers.
+#if os(macOS)
+let popoverWidth: CGFloat = 300
+let popoverPadding: CGFloat = 14
+#else
+let popoverWidth: CGFloat = 380  // touch-sized controls
+let popoverPadding: CGFloat = 20  // iPadOS popovers have rounder corners
+#endif
+
+extension View {
+    /// The popovers' width on iPad and Mac. A phone shows popovers as
+    /// sheets: there the content fills the width and the sheet fits its
+    /// height (scrolling if it's taller than the screen).
+    @ViewBuilder func popoverFrame() -> some View {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            modifier(PhoneSheet())
+        } else {
+            frame(width: popoverWidth)
+        }
+        #else
+        frame(width: popoverWidth)
+        #endif
+    }
+}
+
+#if os(iOS)
+private struct PhoneSheet: ViewModifier {
+    @State private var height: CGFloat = 400
+
+    func body(content: Content) -> some View {
+        ScrollView {
+            content
+                .frame(maxWidth: .infinity)
+                .background(GeometryReader { geo in
+                    Color.clear
+                        .onAppear { height = geo.size.height }
+                        .onChange(of: geo.size.height) { _, new in height = new }
+                })
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height)])
+    }
+}
+#endif
 
 /// Row of color wells for a user-defined palette, with add/remove.
 struct CustomPaletteEditor: View {
@@ -42,11 +89,16 @@ struct CustomPaletteEditor: View {
 }
 
 /// DatePicker bound to a Day.
-struct DayPicker: View {
+public struct DayPicker: View {
     let label: String
     @Binding var day: Day
 
-    var body: some View {
+    public init(label: String, day: Binding<Day>) {
+        self.label = label
+        self._day = day
+    }
+
+    public var body: some View {
         DatePicker(
             label,
             selection: Binding(
@@ -57,12 +109,18 @@ struct DayPicker: View {
 }
 
 /// Toggleable optional date (timeline start/end overrides).
-struct OptionalDayRow: View {
+public struct OptionalDayRow: View {
     let label: String
     @Binding var day: Day?
     let defaultDay: Day
 
-    var body: some View {
+    public init(label: String, day: Binding<Day?>, defaultDay: Day) {
+        self.label = label
+        self._day = day
+        self.defaultDay = defaultDay
+    }
+
+    public var body: some View {
         HStack {
             Toggle(
                 label,
@@ -145,11 +203,38 @@ struct HolidayRow: View {
                 }
             }
         }
+        #if os(iOS)
+        .disclosureGroupStyle(PlainLabelDisclosureStyle())
+        #endif
     }
 }
 
+#if os(iOS)
+/// iOS draws a DisclosureGroup's label as one button: tinted, centered, and
+/// a tap anywhere toggles it, which fights the name field. Here only the
+/// chevron toggles.
+private struct PlainLabelDisclosureStyle: DisclosureGroupStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                configuration.label
+                Button {
+                    withAnimation { configuration.isExpanded.toggle() }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+                }
+                .buttonStyle(.borderless)
+            }
+            if configuration.isExpanded { configuration.content }
+        }
+    }
+}
+#endif
+
 extension Color {
-    init(hex: String) {
+    public init(hex: String) {
         var value: UInt64 = 0
         let cleaned = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
         Scanner(string: cleaned).scanHexInt64(&value)
@@ -161,15 +246,22 @@ extension Color {
     }
 
     var hexString: String {
+        #if os(macOS)
         let ns = NSColor(self).usingColorSpace(.sRGB) ?? .black
+        let (r, g, b) = (ns.redComponent, ns.greenComponent, ns.blueComponent)
+        #else
+        // Extended sRGB: P3 picks can fall outside 0...1
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0
+        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: nil)
+        (r, g, b) = (min(max(r, 0), 1), min(max(g, 0), 1), min(max(b, 0), 1))
+        #endif
         return String(
             format: "#%02X%02X%02X",
-            Int(round(ns.redComponent * 255)),
-            Int(round(ns.greenComponent * 255)),
-            Int(round(ns.blueComponent * 255)))
+            Int(round(r * 255)), Int(round(g * 255)), Int(round(b * 255)))
     }
 }
 
+#if os(macOS)
 /// A pure-SwiftUI switch that mirrors the macOS toggle. Used in the event
 /// editor because the AppKit-backed Toggle(.switch) renders in its inactive
 /// (gray) state on first appearance inside our .applicationDefined popover.
@@ -195,3 +287,4 @@ struct EditorSwitchStyle: ToggleStyle {
         .contentShape(Rectangle())
     }
 }
+#endif

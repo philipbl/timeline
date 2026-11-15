@@ -1,4 +1,5 @@
 import QuickLookThumbnailing
+import TimelineCore
 
 /// Finder thumbnail for .timeline documents: the rendered timeline,
 /// scaled to fit the requested icon size on a white card.
