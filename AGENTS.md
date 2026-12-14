@@ -18,19 +18,16 @@ mention it are historical.
 
 ## Current state
 
-- Latest release: **v2.4.0** (2026-11-12) — import events from images
-  (Gemma 4 on-device, review sheet), ⌘N adds an event, recent documents
-  survive updates, PDF/PNG drag-out works in Chromium apps. v2.3.x added
-  click-an-empty-day-to-add and tentative events and drew the canvas
-  directly instead of as a bitmap (~430–770 MB → ~96 MB). `main` is the
-  release branch.
-- Unreleased on `main` since v2.4.0 (Mac): no extra Untitled window beside
-  restored documents, every timeline at the same scale at 100%, find
-  scrolls to the event and closes the editor, no wobble when the canvas
-  fits, new timelines span three weeks from today at 21 days per row,
-  .ics export (File › Export as Calendar…; iOS Share menu; `--render
-  x.ics`; MCP `render_timeline`) and dropping a multi-event .ics adds
-  them all.
+- Latest release: **v2.5.0** (2026-12-14) — .ics export (File › Export
+  as Calendar…; `--render x.ics`; MCP `render_timeline`), dropping a
+  multi-event .ics adds them all, new timelines span three weeks from
+  today at 21 days per row, every timeline at the same scale at 100%,
+  find scrolls to the event and closes the editor, no extra Untitled
+  window beside restored documents, no wobble when the canvas fits.
+  v2.4.0 added image import (Gemma 4 on-device, review sheet) and ⌘N to
+  add an event; v2.3.x click-an-empty-day-to-add, tentative events, and
+  drawing the canvas directly instead of as a bitmap (~430–770 MB →
+  ~96 MB). `main` is the release branch.
 - iPad and iPhone app on `main` (unreleased, not distributed yet,
   version 0.1, bundle ID `com.philipbl.timeline.ios`, device family 1,2).
   iPhone: rows show as many days as fit at full size (`rowDays` in the
