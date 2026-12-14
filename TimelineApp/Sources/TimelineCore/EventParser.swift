@@ -75,10 +75,12 @@ public enum EventParser {
             with: "", options: .regularExpression)
     }
 
-    /// Parse a dragged calendar event (iCalendar / .ics, e.g. from
-    /// Fantastical or Calendar) into an event. Deterministic — reads SUMMARY
-    /// and DTSTART/DTEND straight from the VEVENT.
-    public static func parseICS(_ raw: String) -> ParsedEvent? {
+    /// Every event in iCalendar text (.ics): one dragged from Fantastical or
+    /// Calendar, or a whole file Timeline exported. Deterministic — reads
+    /// SUMMARY, DTSTART/DTEND, DESCRIPTION, STATUS:TENTATIVE and PRIORITY
+    /// 1–4 (high → important) straight from each VEVENT, skipping what's
+    /// nested inside one (an alarm's DESCRIPTION isn't the event's).
+    public static func parseICSEvents(_ raw: String) -> [TimelineEvent] {
         // Unfold continued lines (RFC 5545: a CRLF + space/tab continues).
         let unfolded = raw
             .replacingOccurrences(of: "\r\n ", with: "")
@@ -86,42 +88,52 @@ public enum EventParser {
             .replacingOccurrences(of: "\n ", with: "")
             .replacingOccurrences(of: "\n\t", with: "")
 
-        var summary = ""
-        var start: Day?
-        var startAllDay = false
-        var end: Day?
+        var events: [TimelineEvent] = []
+        var properties: [String: String]?  // inside a VEVENT: name → value
+        var nested = 0                     // depth of VALARM etc. inside it
         // Character.isNewline matches CRLF too (it's a single grapheme in
         // Swift), unlike comparing against "\r"/"\n" individually.
         for rawLine in unfolded.split(whereSeparator: \.isNewline) {
             let line = String(rawLine)
-            let upper = line.uppercased()
             guard let colon = line.firstIndex(of: ":") else { continue }
+            // "DTSTART;VALUE=DATE" → "DTSTART"
+            let name = line[..<colon].prefix { $0 != ";" }.uppercased()
             let value = String(line[line.index(after: colon)...])
-            if upper.hasPrefix("SUMMARY") {
-                summary = unescapeICS(value)
-            } else if upper.hasPrefix("DTSTART") {
-                if let day = icsDay(value) {
-                    start = day
-                    // All-day when the value has no time component. Check the
-                    // value, not the line — "DTSTART" itself contains a 'T'.
-                    startAllDay = !value.uppercased().contains("T")
-                }
-            } else if upper.hasPrefix("DTEND") {
-                end = icsDay(value)
+            switch (name, value.uppercased()) {
+            case ("BEGIN", "VEVENT"):
+                properties = [:]
+                nested = 0
+            case ("END", "VEVENT"):
+                if let properties, let event = icsEvent(properties) { events.append(event) }
+                properties = nil
+            case ("BEGIN", _) where properties != nil: nested += 1
+            case ("END", _) where properties != nil: nested = max(nested - 1, 0)
+            default:
+                if nested == 0, properties?[name] == nil { properties?[name] = value }
             }
         }
+        return events
+    }
 
-        guard let start else { return nil }
-        var inclusiveEnd: Day?
-        if let end {
-            // All-day DTEND is exclusive (the morning after the last day).
-            var e = startAllDay ? end.shifted(days: -1) : end
-            if e < start { e = start }
-            inclusiveEnd = (e == start) ? nil : e
+    private static func icsEvent(_ properties: [String: String]) -> TimelineEvent? {
+        guard let startValue = properties["DTSTART"], let start = icsDay(startValue)
+        else { return nil }
+        var end: Day?
+        if let endDay = properties["DTEND"].flatMap(icsDay) {
+            // All-day (no time in the value) DTEND is exclusive: the morning
+            // after the last day.
+            let allDay = !startValue.uppercased().contains("T")
+            let last = max(allDay ? endDay.shifted(days: -1) : endDay, start)
+            end = last == start ? nil : last
         }
-        let name = summary.trimmingCharacters(in: .whitespacesAndNewlines)
-        return ParsedEvent(
-            name: name.isEmpty ? "Event" : name, start: start, end: inclusiveEnd)
+        let name = unescapeICS(properties["SUMMARY"] ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return TimelineEvent(
+            name: name.isEmpty ? "Event" : name, start: start, end: end,
+            important: (1...4).contains(Int(properties["PRIORITY"] ?? "") ?? 0),
+            tentative: properties["STATUS"]?.uppercased() == "TENTATIVE",
+            notes: unescapeICS(properties["DESCRIPTION"] ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     private static func icsDay(_ value: String) -> Day? {

@@ -172,6 +172,24 @@ public struct TimelineConfig: Equatable {
 
     public init() {}
 
+    /// A copy with the events added, explicit bounds stretched to show them,
+    /// and events kept in date order. Used by image import and multi-event
+    /// calendar drops (one undo step either way).
+    public func adding(_ newEvents: [TimelineEvent]) -> TimelineConfig {
+        var config = self
+        for event in newEvents {
+            config.events.append(event)
+            if let lower = config.timelineStart, event.start < lower {
+                config.timelineStart = event.start
+            }
+            if let upper = config.timelineEnd, upper < (event.end ?? event.start) {
+                config.timelineEnd = event.end ?? event.start
+            }
+        }
+        config.events.sort { $0.start < $1.start }
+        return config
+    }
+
     /// A copy with one event moved or resized by whole days, clamped to
     /// explicit timeline bounds. Used by canvas dragging.
     public func shiftingEvent(

@@ -23,7 +23,7 @@ enum Main {
             exit(1)
             #endif
         }
-        // Headless render: Timeline --render in.timeline out.pdf|out.png [--dark]
+        // Headless render: Timeline --render in.timeline out.pdf|out.png|out.ics [--dark]
         if args.count >= 4, args[1] == "--render" {
             do {
                 let text = try String(contentsOfFile: args[2], encoding: .utf8)
@@ -31,11 +31,14 @@ enum Main {
                 let outputURL = URL(fileURLWithPath: args[3])
                 // No generation stamp: keeps renders reproducible for the
                 // golden-image check in CI
-                if outputURL.pathExtension.lowercased() == "png" {
+                switch outputURL.pathExtension.lowercased() {
+                case "png":
                     try Exporter.writePNG(
                         for: config, to: outputURL,
                         dark: args.contains("--dark"))
-                } else {
+                case "ics":
+                    try Exporter.icsData(for: config).write(to: outputURL)
+                default:
                     try Exporter.pdfData(for: config).write(to: outputURL)
                 }
                 print("Rendered \(args[2]) -> \(args[3])")

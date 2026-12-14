@@ -6,6 +6,7 @@ struct TimelineActions {
     var newEvent: () -> Void
     var exportPDF: () -> Void
     var exportPNG: () -> Void
+    var exportCalendar: () -> Void
     var printTimeline: () -> Void
     var toggleFocus: () -> Void
     var resetZoom: () -> Void
@@ -56,6 +57,8 @@ struct TimelineCommands: Commands {
                 .disabled(actions == nil)
             Button("Export as PNG…") { actions?.exportPNG() }
                 .keyboardShortcut("e", modifiers: [.command, .option, .shift])
+                .disabled(actions == nil)
+            Button("Export as Calendar…") { actions?.exportCalendar() }
                 .disabled(actions == nil)
         }
 

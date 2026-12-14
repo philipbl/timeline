@@ -795,11 +795,127 @@ enum SelfTests {
                 "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\n"
                 + "DTSTART;VALUE=DATE:20260701\r\nDTEND;VALUE=DATE:20260708\r\n"
                 + "SUMMARY:Zach and Blair visiting\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
-            let parsed = EventParser.parseICS(ics)
-            expect(parsed?.name == "Zach and Blair visiting")
-            expect(parsed?.start == day("2026-07-01"))
+            let parsed = EventParser.parseICSEvents(ics)
+            expect(parsed.count == 1)
+            expect(parsed.first?.name == "Zach and Blair visiting")
+            expect(parsed.first?.start == day("2026-07-01"))
             // All-day DTEND is exclusive, so Jul 8 → inclusive Jul 7.
-            expect(parsed?.end == day("2026-07-07"))
+            expect(parsed.first?.end == day("2026-07-07"))
+        }
+
+        test("parseICSReadsEveryEventNotAlarmsOrTimezones") {
+            let ics = """
+                BEGIN:VCALENDAR
+                BEGIN:VTIMEZONE
+                BEGIN:STANDARD
+                DTSTART:19701101T020000
+                END:STANDARD
+                END:VTIMEZONE
+                BEGIN:VEVENT
+                DTSTART;TZID=America/Denver:20260301T090000
+                DTEND;TZID=America/Denver:20260301T100000
+                SUMMARY:Standup
+                DESCRIPTION:Room 4
+                BEGIN:VALARM
+                DESCRIPTION:Reminder
+                END:VALARM
+                PRIORITY:9
+                END:VEVENT
+                BEGIN:VEVENT
+                DTSTART;VALUE=DATE:20260310
+                DTEND;VALUE=DATE:20260313
+                SUMMARY:Offsite
+                STATUS:TENTATIVE
+                PRIORITY:1
+                END:VEVENT
+                END:VCALENDAR
+                """
+            let events = EventParser.parseICSEvents(ics)
+            expect(events.map(\.name) == ["Standup", "Offsite"])
+            expect(events[0].start == day("2026-03-01") && events[0].end == nil)
+            expect(events[0].notes == "Room 4")  // not the alarm's
+            expect(!events[0].important && !events[0].tentative)  // 9 is low
+            expect(events[1].end == day("2026-03-12"))
+            expect(events[1].important && events[1].tentative)
+        }
+
+        test("icsExportMapsEventsToAllDayVEvents") {
+            var config = TimelineConfig()
+            config.title = "Q1, plans"
+            config.events = [
+                TimelineEvent(name: "Kickoff", start: day("2026-03-02"), done: true),
+                TimelineEvent(
+                    name: "Sprint", start: day("2026-03-03"), end: day("2026-03-06"),
+                    important: true, tentative: true, notes: "APIs; auth, docs\nand tests"),
+                TimelineEvent(name: "", start: day("2026-03-04")),
+            ]
+            let ics = String(decoding: Exporter.icsData(for: config), as: UTF8.self)
+            let lines = ics.components(separatedBy: "\r\n")
+            expect(lines.first == "BEGIN:VCALENDAR" && lines.last == "")
+            expect(lines.contains("X-WR-CALNAME:Q1\\, plans"))
+            expect(lines.filter { $0 == "BEGIN:VEVENT" }.count == 2)  // unnamed skipped
+            // Single day: DTEND is the next day (exclusive)
+            expect(lines.contains("DTSTART;VALUE=DATE:20260302"))
+            expect(lines.contains("DTEND;VALUE=DATE:20260303"))
+            // Range Mar 3–6 → DTEND Mar 7
+            expect(lines.contains("DTEND;VALUE=DATE:20260307"))
+            expect(lines.contains("DESCRIPTION:APIs\\; auth\\, docs\\nand tests"))
+            expect(lines.contains("STATUS:TENTATIVE") && lines.contains("PRIORITY:1"))
+            expect(lines.contains { $0.hasPrefix("DTSTAMP:") && $0.hasSuffix("Z") && $0.count == 24 })
+        }
+
+        test("icsExportFoldsLongLinesAndRoundTrips") {
+            var config = TimelineConfig()
+            let long = String(repeating: "Très long événement ", count: 8)
+                .trimmingCharacters(in: .whitespaces)
+            config.events = [
+                TimelineEvent(name: long, start: day("2026-05-01"), end: day("2026-05-03"),
+                              tentative: true, notes: "Bring snacks, maps"),
+                TimelineEvent(name: "Review", start: day("2026-05-10"), important: true),
+            ]
+            let ics = String(decoding: Exporter.icsData(for: config), as: UTF8.self)
+            let lines = ics.components(separatedBy: "\r\n")
+            expect(lines.allSatisfy { $0.utf8.count <= 75 })
+            expect(lines.contains { $0.hasPrefix(" ") })
+            let back = EventParser.parseICSEvents(ics)
+            expect(back.count == 2)
+            expect(back[0].name == long)
+            expect(back[0].start == day("2026-05-01") && back[0].end == day("2026-05-03"))
+            expect(back[0].tentative && back[0].notes == "Bring snacks, maps")
+            expect(back[1].end == nil && back[1].important)
+        }
+
+        test("icsUIDsStableAcrossOpensAndDistinctForRepeats") {
+            func uids(_ config: TimelineConfig) -> [String] {
+                String(decoding: Exporter.icsData(for: config), as: UTF8.self)
+                    .components(separatedBy: "\r\n").filter { $0.hasPrefix("UID:") }
+            }
+            var config = TimelineConfig()
+            config.title = "Trip"
+            config.events = [
+                TimelineEvent(name: "Hike", start: day("2026-06-01")),
+                TimelineEvent(name: "Hike", start: day("2026-06-03")),
+            ]
+            var reopened = config  // a fresh open: new event IDs, moved date
+            reopened.events = config.events.map {
+                TimelineEvent(name: $0.name, start: $0.start.shifted(days: 1))
+            }
+            expect(uids(config) == uids(reopened))
+            expect(Set(uids(config)).count == 2)
+        }
+
+        test("addingEventsStretchesBoundsAndSorts") {
+            var config = TimelineConfig()
+            config.timelineStart = day("2026-04-10")
+            config.timelineEnd = day("2026-04-20")
+            config.events = [TimelineEvent(name: "Mid", start: day("2026-04-15"))]
+            let added = config.adding([
+                TimelineEvent(name: "Late", start: day("2026-04-25"), end: day("2026-04-27")),
+                TimelineEvent(name: "Early", start: day("2026-04-05")),
+            ])
+            expect(added.events.map(\.name) == ["Early", "Mid", "Late"])
+            expect(added.timelineStart == day("2026-04-05"))
+            expect(added.timelineEnd == day("2026-04-27"))
         }
 
         test("parserRangeYearOnRight") {

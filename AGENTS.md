@@ -27,7 +27,10 @@ mention it are historical.
 - Unreleased on `main` since v2.4.0 (Mac): no extra Untitled window beside
   restored documents, every timeline at the same scale at 100%, find
   scrolls to the event and closes the editor, no wobble when the canvas
-  fits, new timelines span three weeks from today at 21 days per row.
+  fits, new timelines span three weeks from today at 21 days per row,
+  .ics export (File › Export as Calendar…; iOS Share menu; `--render
+  x.ics`; MCP `render_timeline`) and dropping a multi-event .ics adds
+  them all.
 - iPad and iPhone app on `main` (unreleased, not distributed yet,
   version 0.1, bundle ID `com.philipbl.timeline.ios`, device family 1,2).
   iPhone: rows show as many days as fit at full size (`rowDays` in the
@@ -46,7 +49,7 @@ mention it are historical.
   screen,
   hardware-keyboard shortcuts (`Commands.swift`), app settings in the
   Settings app (`Settings.bundle`), thumbnails in Files, VoiceOver (one
-  element per event). Not built yet: image import (Gemma left out: the
+  element per event), sharing an .ics calendar file. Not built yet: image import (Gemma left out: the
   pinned llama.cpp build has no Simulator slice and the model is 5 GB),
   `timeline://` links (iOS can't open a document in a DocumentGroup from
   code, and the sandbox limits paths to the app's folder — App Intents
@@ -60,7 +63,7 @@ mention it are historical.
   range event; a hover cue showing which day a click would add.
 - Known gaps: no VoiceOver on the Mac canvas (one flat drawing — biggest
   gap; the iPad's per-event elements from `eventLayouts()` would carry over); no
-  `.ics` export; no canvas keyboard navigation or multi-select; no
+  canvas keyboard navigation or multi-select; no
   `LSApplicationCategoryType` in `Info.plist`.
 
 ## Build / test / run
@@ -145,9 +148,9 @@ explicit `public init`, because synthesized memberwise inits are internal.
 | `TimelineSettings.swift` | Per-document settings popover (title, dates, days per row, shading, palette, custom holidays). |
 | `Settings.swift` | App settings window (⌘,): `showTodayMarker`, `useAppleIntelligence`, `defaultPalette` (for new docs). |
 | `Commands.swift` | Menu commands + shortcuts, routed to the key window via `focusedSceneValue(\.timelineActions)`. |
-| `EventParser.swift` / `EventIntelligence.swift` | Deterministic NL parser (tested) + `.ics` parsing; optional Apple Intelligence parser (off by default — nondeterministic). |
+| `EventParser.swift` / `EventIntelligence.swift` | Deterministic NL parser (tested) + `.ics` parsing (every VEVENT; nested VALARMs skipped); optional Apple Intelligence parser (off by default — nondeterministic). |
 | `EventSearch.swift` | ⌘F find panel. |
-| `Exporter.swift` / `Sharing.swift` | PDF/PNG output; `ShareLink`/drag-out `Transferable`. |
+| `Exporter.swift` / `Sharing.swift` | PDF/PNG/.ics output; `ShareLink`/drag-out `Transferable`. .ics UIDs hash title + name (+ repeat index), since event IDs aren't saved. |
 | `ImageImport.swift` | Image/PDF import pipeline: drop/paste inputs → pages, Vision OCR, Gemma prompt + reply parsing (`NAME \| START \| END \| WEEKDAY \| NOTES`), year resolution (MM-DD → next occurrence; weekday mismatch flagged, not "fixed"), basic EventParser fallback, duplicate/out-of-range checks, `adding` (one undo step, stretches explicit bounds). |
 | `Gemma.swift` | `GemmaModel` (download from a pinned Hugging Face revision, SHA-256 check, Settings state; files in `~/Library/Application Support/Timeline/Models`) and `GemmaRunner` actor (llama.cpp + mtmd: image + prompt → reply, thinking on, greedy). |
 | `ImportSheet.swift` | `ImportSession` (runs pages, streams rows, falls back on Gemma failure) and the review sheet; while reading, `ScanPreview` shows the page with Vision's text boxes and a sweeping scan line (static with Reduce Motion). |
@@ -204,7 +207,8 @@ the YAML/MCP round-trip tests in `SelfTests`.
 - New events left blank are discarded on close; Escape discards a new event
   and just closes an existing one. Editor state in `ContentView`:
   `editingEventID`, `isNewEvent` (+ button), `isNewOnCanvas` (click-added).
-- Drop text / calendar events (`.ics`) on the canvas → parsed into an event.
+- Drop text / calendar events (`.ics`) on the canvas → parsed into an event
+  (an `.ics` with several events adds them all in one undo step, no editor).
   ⇧⌘V creates one from clipboard text; ⇧⌘C copies the image.
 - Drop/paste (⇧⌘V) images or PDFs → import sheet (rows stream in; check,
   edit, import). First time without the model: alert offering the Gemma

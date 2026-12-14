@@ -158,6 +158,12 @@ struct DocumentView: View {
             ) {
                 Label("Share Image", systemImage: "photo")
             }
+            ShareLink(
+                item: ShareableCalendar(config: document.config, title: title),
+                preview: SharePreview(title)
+            ) {
+                Label("Share Calendar File", systemImage: "calendar")
+            }
             Divider()
             Button(action: printTimeline) {
                 Label("Print…", systemImage: "printer")
@@ -341,12 +347,19 @@ struct DocumentView: View {
         }
     }
 
-    /// A dropped or pasted text/calendar event, opened for editing.
+    /// A dropped or pasted text/calendar event, opened for editing; several
+    /// (a calendar file) are just added.
     private func createEvent(fromText text: String, droppedOn day: Day) {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         Task { @MainActor in
-            insertEvent(
-                await EventDrop.event(fromText: text, droppedOn: day), fromButton: false)
+            let events = await EventDrop.events(fromText: text, droppedOn: day)
+            if events.count == 1 {
+                insertEvent(events[0], fromButton: false)
+            } else {
+                // A calendar file: just add them all, in one undo step
+                closeEditor()
+                document.update(document.config.adding(events), undoManager: undoManager)
+            }
         }
     }
 
